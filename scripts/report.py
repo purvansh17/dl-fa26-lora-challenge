@@ -75,6 +75,9 @@ def main():
     para("Results", "Heading2")
     groups = ("all", "easy", "medium", "hard")
     values = [("Frozen model", frozen["groups"])]
+    sft_reports = list(runs.rglob("sft_starter.metrics.json"))
+    if sft_reports:
+        values.append(("Supervised warm start", load(single(sft_reports))["groups"]))
     for result in sorted(selection["compared"], key=lambda r: (r["steps"], r["name"])):
         values.append((result["name"].replace("_", " "), load(single(runs.rglob(result["name"]+".metrics.json")))["groups"]))
     def cell(stats):
@@ -102,6 +105,9 @@ def main():
          "instruction with a fixed instruction asking for one short equation per operation at the same token "
          "budget. The starter run used 150 updates. A longer horizon changes both prompt exposure and the "
          "linear learning-rate trajectory, so their effects cannot be distinguished by that comparison.")
+    if sft_reports:
+        para("The supervised warm start used one epoch of completion-only training on the supplied questions "
+             "and integer labels. We measured its accuracy before applying GRPO.")
     story.append(PageBreak())
     para("Training dynamics and compute", "Heading1")
     histories = [p for p in sorted(runs.rglob("history.json")) if p.parent.name != "smoke"]

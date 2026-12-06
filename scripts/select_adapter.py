@@ -19,6 +19,10 @@ def candidates(directory):
             _, steps, prompt, tokens = name.split("_")
             steps, tokens = int(steps), int(tokens)
             adapter = path.parent / "coverage" / f"checkpoint-{steps}"
+        elif name.startswith("grpo_warm_"):
+            _, _, steps, prompt, tokens = name.split("_")
+            steps, tokens = int(steps), int(tokens)
+            adapter = path.parent / "grpo_warm" / f"checkpoint-{steps}"
         else:
             continue
         if not (adapter / "adapter_model.safetensors").is_file():

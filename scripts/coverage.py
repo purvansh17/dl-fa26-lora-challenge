@@ -1,6 +1,7 @@
 """Train a longer single-GPU GRPO run and evaluate its intermediate adapters."""
 import argparse
 import csv
+import hashlib
 import json
 import os
 import time
@@ -14,10 +15,10 @@ from baseline import CAP, load_base
 from reward import arithmetic_reward, messages
 
 
-def train(data, output, steps, interval, resume, device):
+def train(data, output, steps, interval, resume, device, init_adapter):
     import torch
     from datasets import Dataset
-    from peft import LoraConfig, get_peft_model
+    from peft import LoraConfig, PeftModel, get_peft_model
     from transformers import TrainerCallback, set_seed
     from trl import GRPOConfig, GRPOTrainer
 
@@ -30,7 +31,10 @@ def train(data, output, steps, interval, resume, device):
         bf16 = False
     lora = LoraConfig(task_type="CAUSAL_LM", r=8, lora_alpha=16, target_modules=["q_proj", "v_proj"],
                       lora_dropout=0.0, bias="none")
-    model = get_peft_model(model, lora)
+    if init_adapter:
+        model = PeftModel.from_pretrained(model, init_adapter, is_trainable=True)
+    else:
+        model = get_peft_model(model, lora)
     for parameter in model.parameters():
         if parameter.requires_grad:
             parameter.data = parameter.data.float()
@@ -54,9 +58,11 @@ def train(data, output, steps, interval, resume, device):
     prior_seconds = 0.
     if resume:
         prior_seconds = json.loads((resume / "stats.json").read_text())["seconds"]
+    initial_weights = hashlib.sha256((init_adapter / "adapter_model.safetensors").read_bytes()).hexdigest() if init_adapter else None
 
     def stats(step):
         return dict(steps=step, planned_steps=steps, seed=42, trainable_parameters=n,
+                    initial_adapter_sha256=initial_weights,
                     seconds=prior_seconds + time.monotonic() - start,
                     gpu=torch.cuda.get_device_name() if device == "cuda" else "Apple Metal",
                     peak_allocated_gib=torch.cuda.max_memory_allocated()/2**30 if device == "cuda" else None)
@@ -84,6 +90,7 @@ def main():
     parser.add_argument("--interval", type=int, default=150)
     parser.add_argument("--device", choices=["cuda", "mps"], default="cuda")
     parser.add_argument("--resume", type=Path)
+    parser.add_argument("--init-adapter", type=Path, help="Start GRPO from the trained SFT adapter.")
     parser.add_argument("--train-only", action="store_true")
     parser.add_argument("--prompt", choices=["starter", "equations"], default="starter")
     parser.add_argument("--tokens", choices=[64, 128], type=int, default=64)
@@ -91,14 +98,16 @@ def main():
     if args.steps <= 0 or args.interval <= 0:
         parser.error("steps and interval must be positive")
     os.environ["CUDA_VISIBLE_DEVICES"] = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0]
-    dest = args.output / "coverage"
+    run_name = "grpo_warm" if args.init_adapter else "coverage"
+    dest = args.output / run_name
     if args.train_only:
-        train(args.data, dest, args.steps, args.interval, args.resume, args.device)
+        train(args.data, dest, args.steps, args.interval, args.resume, args.device, args.init_adapter)
         return
     run(Path(__file__), args.data, args.output, "--steps", args.steps, "--interval", args.interval,
-        "--train-only", "--device", args.device, *(["--resume", args.resume] if args.resume else []))
+        "--train-only", "--device", args.device, *(["--resume", args.resume] if args.resume else []),
+        *(["--init-adapter", args.init_adapter] if args.init_adapter else []))
     for step in sorted({min(args.steps, s) for s in (args.interval, 3*args.interval, args.steps)}):
-        evaluate(args.data, args.output, f"coverage_{step}_{args.prompt}_{args.tokens}",
+        evaluate(args.data, args.output, f"{run_name}_{step}_{args.prompt}_{args.tokens}",
                  dest / f"checkpoint-{step}", args.prompt, args.tokens, device=args.device)
 
 

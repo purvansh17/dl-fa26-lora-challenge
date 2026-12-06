@@ -18,6 +18,17 @@ The opening experiment runs the frozen model, a five-step training smoke test, a
 
 The coverage run starts from the same frozen base, seed 42, rank 8, alpha 16, and the supplied optimizer and GRPO settings. It uses a linear decay over the longer training horizon. Its 150-step checkpoint therefore has a different learning-rate history from the official 150-step baseline. It saves trainable adapters and resumable trainer state every 150 steps and evaluates steps 150, 450, and 900. Use `--prompt` and `--tokens` to carry the selected inference settings into this comparison. To recover a run, pass the checkpoint directory with `--resume` and keep the original total step count and seed.
 
+## Test supervised initialization
+
+The warm start runs one epoch of completion-only supervised training with the starter prompt and the supplied training answers. It evaluates that adapter before a separate 150-step GRPO run begins. This measures the supervised and GRPO contributions under the same decoder.
+
+```sh
+python scripts/warm_start.py project2_data runs/warm
+python scripts/coverage.py project2_data runs/warm --steps 150 --interval 150 --init-adapter runs/warm/sft/adapter
+```
+
+Both commands accept `--device mps` for the separately measured Apple Metal workflow.
+
 ## Inspect and reproduce predictions
 
 Open `notebooks/results.ipynb` to inspect measured validation accuracy, training rewards, mixed-reward groups, GPU time, memory, and saved error traces. It reads the downloaded results under `runs/`. The model gets only the expression via a fixed template. The shared parser reads the last line of the completion.

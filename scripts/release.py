@@ -36,6 +36,7 @@ def main():
     parser.add_argument("data", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--adapter", required=True, type=Path)
+    parser.add_argument("--device", choices=["cuda", "mps"], default="cuda")
     parser.add_argument("--prompt", required=True, choices=["starter", "equations"])
     parser.add_argument("--tokens", required=True, type=int, choices=[64, 128])
     args = parser.parse_args()
@@ -57,11 +58,11 @@ def main():
             shutil.copy2(ROOT / src, target)
         for name in ("submission", "replay"):
             run(inference / "scripts/predict.py", "--data", args.data / "test.csv", "--output", stage / f"{name}.csv",
-                "--adapter", adapter, "--prompt", args.prompt, "--tokens", args.tokens)
+                "--adapter", adapter, "--prompt", args.prompt, "--tokens", args.tokens, "--device", args.device)
             verify(args.data, stage / f"{name}.csv")
         if digest(stage / "submission.csv") != digest(stage / "replay.csv"):
             raise RuntimeError("Fresh-process replay differs")
-        manifest = dict(prompt=args.prompt, tokens=args.tokens, selected_adapter=str(args.adapter),
+        manifest = dict(prompt=args.prompt, tokens=args.tokens, device=args.device, selected_adapter=str(args.adapter),
                         submission_sha256=digest(stage/"submission.csv"), adapter_sha256=digest(adapter/"adapter_model.safetensors"),
                         replay_verified=True, rows=600)
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2))
