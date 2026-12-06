@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+.venv/
+runs/
+.dispatch/
+project2_data/
+project2*.zip
+project2.pdf
+project2_starterkit/*.csv
