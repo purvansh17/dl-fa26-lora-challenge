@@ -1,51 +1,106 @@
-# Arithmetic reasoning with LoRA and GRPO
+# Teaching a 0.5B language model arithmetic with LoRA and GRPO
 
-Adapt Qwen2.5-0.5B-Instruct on the NYU Fall 2026 course arithmetic data using a rank-8 LoRA adapter and group-relative policy optimization. The original training script and reward parser are in `project2_starterkit/`. Put the four official CSVs in `project2_data/`. Run from the repository root.
+**Purvansh Arora · Ricardo Diaz — Team Aegis**  
+NYU Tandon Deep Learning, Fall 2026
 
-## Reproduce the experiments
+Qwen2.5-0.5B-Instruct, adapted to answer integer arithmetic questions with a LoRA adapter of **955,392 trainable parameters** (limit: 1 million). The model is trained with curriculum supervision on worked solutions, then GRPO with a step-level reward. At inference it writes all its own working in one greedy completion.
 
-Use one CUDA GPU and the course-pinned Hugging Face dependencies. Each GPU run records the installed environment. The starter selects FP16 on T4/V100 and BF16 on Ampere or later GPUs.
+## Results
 
-```sh
-python -m pip install -r project2_starterkit/requirements.txt
-python project2_starterkit/reward.py
+| Model | Validation | Easy | Medium | Hard | Public |
+|---|---:|---:|---:|---:|---:|
+| Frozen model, supplied prompt | 139/300 (46.3%) | 95 | 41 | 3 | |
+| Supplied GRPO baseline | 143/300 (47.7%) | 97 | 43 | 3 | |
+| Curriculum SFT (`59581120`) | 297/300 (99.0%) | 100 | 100 | 97 | **0.99444** |
+| **Curriculum SFT + GRPO (`59615341`)** | **298/300 (99.3%)** | 100 | 100 | 98 | 0.98888 |
+
+Final-model scores are fp16. Private scores for [the competition](https://www.kaggle.com/competitions/nyu-dl-f26-project-2) are pending.
+
+![Scores of 28 seeds of the same recipe](docs/figures/seed_sweep.png)
+
+The same supervised recipe scores 294–299 across 28 seeds, so one-point differences are noise.
+
+## Method
+
+- **Adapter:** rank 8 on `q_proj` and `v_proj`, rank 1 on the three MLP projections, alpha = 2r, all 24 layers.
+- **Prompt:** a fixed prompt with two worked demonstrations. This alone lifts the frozen model from 139 to 256.
+- **Worked targets:** a deterministic program rewrites each supplied training question into a short worked solution, checked against the supplied label. No new questions are generated.
+- **Curriculum SFT:** four stages of 300 steps (single operations, combined operations, `N * N - N`, full review) at learning rate 1e-4.
+- **GRPO:** groups of 8, temperature 1.2, learning rate 2e-5, and a reward that checks every `=` step. Checkpoint 50 of 200 was selected on validation.
+
+![Training loss, GRPO reward and reward signal](docs/figures/training_dynamics.png)
+
+GRPO added 10 answers to a weaker model but only −3 to +1 to a strong one, because most groups then earn identical rewards. See the [experiment record](docs/reports/EXPERIMENTS.md) for all comparisons and limitations.
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| `src/` | Targets, training, inference, evaluation, release and report code |
+| `configs/` | Final SFT and GRPO recipes, and source provenance |
+| `final/` | Released adapters, submission CSVs and manifests |
+| `project2_starterkit/` | Course baseline, parser and reward; `reward.py` also holds our training rewards |
+| `kaggle_runs/` | Launch records of the Kaggle GPU jobs |
+| `notebooks/results.ipynb` | Executed analysis: accuracy by difficulty, parameters, training curves, error traces |
+| `docs/` | Experiment record, per-evaluation results, figures |
+| `tests/` | Unit tests for targets, rewards, scoring and release checks |
+
+`src/train.py` is the entry point for the final model. `src/run_option_b.py` is the earlier 293/300 pipeline, kept for comparison.
+
+## Setup
+
+Run commands from the repository root. Python 3.12 was used locally. Training needs CUDA; inference also runs on Apple Metal (`--device mps`).
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python -m unittest discover -s tests
-python scripts/experiment.py project2_data runs/opening
-python scripts/coverage.py project2_data runs/extended --steps 900 --interval 150
 ```
 
-The opening experiment runs the frozen model, a five-step training smoke test, and the independent 150-step supplied baseline. It compares the starter and equations prompts with an eight-example inference batch and a 64-token limit, and evaluates 128 tokens for a prompt when its validation misses include a length-limited completion. Every prediction includes the parsed integer and a trace with the raw completion and stopping reason. The validation reports give exact counts by difficulty and expression pattern and list paired fixes and regressions. Inspect the saved text to distinguish a genuinely wrong calculation from a correct result lost in formatting.
+Course data is excluded from Git. Place the four files as follows:
 
-The coverage run starts from the same frozen base, seed 42, rank 8, alpha 16, and the supplied optimizer and GRPO settings. It uses a linear decay over the longer training horizon. Its 150-step checkpoint therefore has a different learning-rate history from the official 150-step baseline. It saves trainable adapters and resumable trainer state every 150 steps and evaluates steps 150, 450, and 900. Use `--prompt` and `--tokens` to carry the selected inference settings into this comparison. To recover a run, pass the checkpoint directory with `--resume` and keep the original total step count and seed.
-
-## Test supervised initialization
-
-The warm start runs one epoch of completion-only supervised training with the starter prompt and the supplied training answers. It evaluates that adapter before a separate 150-step GRPO run begins. This measures the supervised and GRPO contributions under the same decoder.
-
-```sh
-python scripts/warm_start.py project2_data runs/warm
-python scripts/coverage.py project2_data runs/warm --steps 150 --interval 150 --init-adapter runs/warm/sft/adapter
+```text
+project2_data/
+  train.csv  validation.csv  test.csv  sample_submission.csv
 ```
 
-Both commands accept `--device mps` for the separately measured Apple Metal workflow.
+## Reproduction
 
-## Inspect and reproduce predictions
+### Check the released model
 
-Open `notebooks/results.ipynb` to inspect measured validation accuracy, training rewards, mixed-reward groups, GPU time, memory, and saved error traces. It reads the downloaded results under `runs/`. The model gets only the expression via a fixed template. The shared parser reads the last line of the completion.
-
-```sh
-python scripts/predict.py --data project2_data/validation.csv --adapter runs/opening/baseline/adapter --prompt starter --tokens 64 --output runs/check.csv
-python scripts/validate.py project2_data/validation.csv runs/check.jsonl --reference runs/opening/frozen.jsonl
+```bash
+python -m src.predict --data project2_data/validation.csv --adapter final/grpo_59615341/adapter \
+  --prompt worked_example_split_product --tokens 128 --device cuda --output runs/check.csv
+python -m src.validate project2_data/validation.csv runs/check.jsonl
 ```
 
-After selecting the adapter and decoding settings from validation, use `scripts/release.py DATA OUTPUT --adapter PATH --prompt STYLE --tokens N`. This packages the exact inference code and adapter, generates the 600-row CSV, checks every integer against the model traces and all IDs against the sample submission, and verifies the CSV hash by repeating greedy inference in a fresh process. Kaggle receives only the selected CSV.
+This prints accuracy overall, by difficulty and by pattern. Expect 298/300 on fp16 hardware (T4, Apple Metal); bf16 can flip a near-tie answer.
 
-## Sources
+### Regenerate the submission
 
-The course supplies the data, baseline, reward function, parser, and starter notebook. The experiment code extends that baseline. OpenAI Codex assisted with implementation and analysis. [Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) · [LoRA](https://arxiv.org/abs/2106.09685) · [DeepSeekMath and GRPO](https://arxiv.org/abs/2402.03300) · [TRL v0.18.1](https://huggingface.co/docs/trl/v0.18.1/en/grpo_trainer)
+```bash
+python -m src.release project2_data runs/replay --adapter final/grpo_59615341/adapter \
+  --prompt worked_example_split_product --tokens 128 --device cuda
+```
 
-## Candidate selection and release
+This runs inference twice in fresh processes, checks the IDs and traces, and writes a manifest. Its `submission_sha256` should match [`final/grpo_59615341/manifest.json`](final/grpo_59615341/manifest.json). Nothing is uploaded to Kaggle.
 
-Run `python scripts/select_adapter.py project2_data runs` after downloading the trained candidates. It recomputes their validation scores from the model traces and compares each against the supplied 150-step adapter on the same IDs. Ties go to the shorter decoding limit, then the shorter training run, then the starter prompt. The selected settings and paired changes are in `runs/selection.json`.
+### Train
 
-The competition closes December 13, 2026 at 11:59 p.m. Eastern. Each team member's report is due December 15 at 11:59 p.m. Eastern.
+```bash
+python -m src.train --config configs/final_sft.json --output runs/repro_sft
+python -m src.train --config configs/final_grpo.json --output runs/repro_grpo
+```
+
+SFT took about 24 minutes on an A100 and 23 on a T4; GRPO took 27 on a T4. The trainer verifies the hashes of `train.csv`, the generated targets and the starting adapter. GRPO starts from the released SFT adapter unless you pass `--init-adapter`. Use `--dry-run` to run the checks and print the command only.
+
+The final SFT adapter was trained in bf16 on a Colab A100, and GRPO in fp16 on a Kaggle T4. Retraining gives a similar adapter, not an identical one. The config-driven `src/train.py` wraps the original scripts and settings, but has not itself been run end to end.
+
+The notebook and `src/report.py` read the full `runs/` directory, which is too large to commit. The notebook is stored with its outputs.
+
+## Acknowledgements
+
+The course supplied the data, baseline, parser and starter reward. The method builds on [Qwen2.5](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct), [LoRA](https://arxiv.org/abs/2106.09685), [GRPO](https://arxiv.org/abs/2402.03300), [STaR](https://arxiv.org/abs/2203.14465), [process rewards](https://arxiv.org/abs/2305.20050) and [TRL](https://huggingface.co/docs/trl/v0.18.1/en/grpo_trainer).
+
+OpenAI Codex and Claude Code assisted with code development, experiment orchestration, analysis and documentation. Reported measurements come from saved experiment artifacts and Kaggle results.
