@@ -1,9 +1,39 @@
-.DS_Store
+# Course files, experiment outputs and Kaggle staging.
+/project2_data/
+/project2*.zip
+/project2.pdf
+/project2_starterkit/*.csv
+/runs/
+/output/
+/.dispatch/
+/sweep-submissions/
+
+# Working notes; the public record is docs/reports/EXPERIMENTS.md.
+/competition-next-steps.md
+
+# Checkpoints, except the released adapters.
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+!/final/*/adapter/adapter_model.safetensors
+
+# Local Python environments and caches.
+/.venv/
+/venv/
 __pycache__/
-.venv/
-runs/
-.dispatch/
-project2_data/
-project2*.zip
-project2.pdf
-project2_starterkit/*.csv
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Credentials and local settings.
+.env
+.env.*
+!.env.example
+kaggle.json
+/.kaggle/
+/.claude/
+
+# macOS metadata.
+.DS_Store
