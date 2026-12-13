@@ -95,7 +95,10 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(tens["a"].split("\n", 1)[1], combined["a"])
         for key in "bcd":  # round multipliers and the other patterns keep the combined format
             self.assertEqual(tens[key], combined[key])
-        with (ROOT / "project2_data" / "train.csv").open(newline="") as source:
+        train = ROOT / "project2_data" / "train.csv"
+        if not train.exists():
+            self.skipTest("course data not in project2_data/ (see README)")
+        with train.open(newline="") as source:
             self.assertEqual(len(build(list(csv.DictReader(source)), everything, style="tens")), 1800)
 
     def test_tens10_targets(self):
