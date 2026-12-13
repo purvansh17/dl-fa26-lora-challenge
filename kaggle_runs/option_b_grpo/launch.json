@@ -1,0 +1,20 @@
+{
+  "entry": "src/run_option_b.py",
+  "args": [],
+  "run_py_sha256": "d9680e6be473b9bb73e0d16bc3b502b6d2cfa7e620e4c346d499494d8a0c47d3",
+  "embedded_sha256": {
+    "project2_starterkit/baseline.py": "a2c29325d8790dc055e6b4c9f8eba487816b46cc3073794dec1ffdea1bcc1284",
+    "project2_starterkit/requirements.txt": "20d0643050fe6ed5b33c2bd7cc4187245ab1df8c3c05faacbac313843bd73df9",
+    "project2_starterkit/reward.py": "7e6179a22f2ac7c3796532e81018b1f513d27bf1660332797c01cd8d2892ff45",
+    "scripts/audit_reward.py": "849097799a79962e9a3108d617df69ccd9a75b66e2a385a87bdd0499e6d1a2bd",
+    "scripts/coverage.py": "e73ffde309e4ae2c57e06432a7cfa606c21263bd9dc959042e203b5e76c3f11b",
+    "scripts/experiment.py": "a0ffe94aa098b2b294ccaaf430e6bb00e9ebfb7e2189009d5525e1c4b3285b32",
+    "scripts/predict.py": "db47cfdc23cdba763d52ae766dc52c261ebc7f51200d3a95bef73b5800de425d",
+    "scripts/release.py": "311be9c63731c0b0da3b0660d702d8021f92dc482deb688e1750a0cd3be11d89",
+    "scripts/report.py": "ebd4928debbcd731a4c8513f5914ab33676b07f3f433cdbef942a55ec6ec32b1",
+    "scripts/run_option_b.py": "283806b19de1047906f8f2758c9dc2a0ad217c81a49f17c9c84d81482c8c51ee",
+    "scripts/select_adapter.py": "5d15be80d7f073925b25cdd116ac6b65c1ddcea5fefc1127a1e2d58239230c60",
+    "scripts/validate.py": "96c82aa50494c78e7d62eb29baa55235bb13042553c418e3a975c8e40a08693a",
+    "scripts/warm_start.py": "3b3d5ae18f34b6a6c1d611f000f45c605f6142534fdcabfdd865526168c5a1c6"
+  }
+}

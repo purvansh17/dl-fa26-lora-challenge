@@ -1,0 +1,31 @@
+{
+  "entry": "src/curriculum.py",
+  "args": [
+    "--targets",
+    "/kaggle/working/project/runs/colab-tens/training-targets.jsonl",
+    "--prompt",
+    "worked_example_split_product",
+    "--hard-steps",
+    "600",
+    "--skip-grpo"
+  ],
+  "run_py_sha256": "6f5a4fe8c52c02c7e41a1c240d0de006238a4d6c41a62c65d18d69cabea61960",
+  "embedded_sha256": {
+    "project2_starterkit/baseline.py": "a2c29325d8790dc055e6b4c9f8eba487816b46cc3073794dec1ffdea1bcc1284",
+    "project2_starterkit/requirements.txt": "20d0643050fe6ed5b33c2bd7cc4187245ab1df8c3c05faacbac313843bd73df9",
+    "project2_starterkit/reward.py": "eb46681c43e577f108c9124063d45476e3a9dd702f0656b580cba7110670b2f9",
+    "runs/colab-tens/training-targets.jsonl": "4ee387fe0c60a889787ffcd9dbc91a541dcabebf49298740e31da8e2902446d8",
+    "scripts/audit_reward.py": "233481dcf17508faaaf1e4e7bd3f9e043a1ab0f5fa229a3d604e3c0f54ba7683",
+    "scripts/coverage.py": "a9abad3dac2830656897739be47f33eb0b27eb02c1fa58f3155e0bba5d562c74",
+    "scripts/curriculum.py": "ab9d0dcd7de4ff0f14ccbfdb771ed8fd62e907a54c7ce410236b54db50625391",
+    "scripts/experiment.py": "a0ffe94aa098b2b294ccaaf430e6bb00e9ebfb7e2189009d5525e1c4b3285b32",
+    "scripts/predict.py": "521e751b02dcc96e4216c9e44182e70ec5aae6fbe7dad9ee0ba47213c66f45c2",
+    "scripts/release.py": "311be9c63731c0b0da3b0660d702d8021f92dc482deb688e1750a0cd3be11d89",
+    "scripts/report.py": "20e7e8b663361b1dc798b276f32decc54d4d4081c4f5cc0faddd5811d5c69d47",
+    "scripts/run_option_b.py": "fb201b1c858dd67c3465a94fdf8031318c53cdb9c44c63d442fdf983b6fc6a95",
+    "scripts/select_adapter.py": "02d4701e1a31ddb39baedd8f285db8f70f111957e35b65e4ebe64ddeacd4cb08",
+    "scripts/validate.py": "96c82aa50494c78e7d62eb29baa55235bb13042553c418e3a975c8e40a08693a",
+    "scripts/warm_start.py": "190e4f3180085763c841fc02312b6aa6e173336975fe9a8f27743efa63349e73",
+    "scripts/worked_targets.py": "d87b1515d9e8e79f896cbfc6d33ddd6b3f6c80cea434cf5aa85324e312e3005b"
+  }
+}

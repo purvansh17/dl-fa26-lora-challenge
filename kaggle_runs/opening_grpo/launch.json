@@ -1,0 +1,13 @@
+{
+  "entry": "src/experiment.py",
+  "args": [],
+  "run_py_sha256": "256b8b0bcc228305c4bc29789cf754e49ff82a3e1525746f605f5556acca98e3",
+  "embedded_sha256": {
+    "project2_starterkit/baseline.py": "a2c29325d8790dc055e6b4c9f8eba487816b46cc3073794dec1ffdea1bcc1284",
+    "project2_starterkit/requirements.txt": "20d0643050fe6ed5b33c2bd7cc4187245ab1df8c3c05faacbac313843bd73df9",
+    "project2_starterkit/reward.py": "2230f95ef6b24b0a17a1f07a4ece3fb43585f52d354d0ee8ac76fca83982e9db",
+    "scripts/experiment.py": "0c6dc71ac9cbed343a308261ef2fca3434d8c0addd4ef24add023860439ccdee",
+    "scripts/predict.py": "c394f484e015845b50d07e9df1d3a4c7117a46f29f3254b0f267868ac93fc0cf",
+    "scripts/validate.py": "96c82aa50494c78e7d62eb29baa55235bb13042553c418e3a975c8e40a08693a"
+  }
+}
