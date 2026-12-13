@@ -1,0 +1,11 @@
+# Training and inference pins from the course starter kit.
+-r project2_starterkit/requirements.txt
+
+# Install a PyTorch build that suits your platform. Final GRPO run: 2.11.0+cu130 (Tesla T4).
+torch
+safetensors
+
+# Notebook and report only.
+matplotlib
+reportlab
+jupyter

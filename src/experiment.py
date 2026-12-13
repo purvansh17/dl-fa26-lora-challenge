@@ -17,9 +17,9 @@ def run(*args):
 
 def evaluate(data, output, name, adapter=None, style="starter", tokens=64, reference=None, device="cuda"):
     csv = output / f"{name}.csv"
-    run(ROOT / "scripts/predict.py", "--data", data / "validation.csv", "--output", csv,
+    run(ROOT / "src/predict.py", "--data", data / "validation.csv", "--output", csv,
         "--prompt", style, "--tokens", tokens, "--device", device, *(["--adapter", adapter] if adapter else []))
-    run(ROOT / "scripts/validate.py", data / "validation.csv", csv.with_suffix(".jsonl"),
+    run(ROOT / "src/validate.py", data / "validation.csv", csv.with_suffix(".jsonl"),
         *(["--reference", output / f"{reference}.jsonl"] if reference else []))
     return json.loads(csv.with_suffix(".metrics.json").read_text())
 

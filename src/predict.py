@@ -9,15 +9,85 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "project2_starterki
 from baseline import MODEL, load_base
 from reward import messages, parse_answer
 
+PROMPT_STYLES = (
+    "starter",
+    "equations",
+    "worked_example",
+    "worked_example_precedence",
+    "worked_example_partial_products",
+    "worked_example_multiplication_check",
+    "worked_example_product_then_subtract",
+    "worked_example_split_product",
+    "worked_example_tens_split",
+    "worked_example_stepwise",
+)
+
+# Demonstration for worked_example_stepwise: split the product, then add and subtract in small steps.
+STEPWISE_DEMO = (
+    "76 * 92 = 76 * 90 + 76 * 2 = 6840 + 152\n"
+    "6840 + 152 = 6840 + 100 + 52 = 6940 + 52 = 6992\n"
+    "6992 - 36 = 6992 - 30 - 6 = 6962 - 6 = 6956\n"
+    "FINAL: 6956"
+)
+
 
 def prompt(expression, style):
     if style == "starter":
         return messages(expression)
-    return [{"role": "user", "content": (
-        f"Calculate {expression} using standard order of operations. "
+    instruction = (
+        "Calculate {} using standard order of operations. "
         "Write one short equation per operation. On the last line write FINAL: "
         "followed by the integer result."
-    )}]
+    )
+    question = {"role": "user", "content": instruction.format(expression)}
+    examples = []
+    if style in ("worked_example", "worked_example_precedence", "worked_example_partial_products",
+                 "worked_example_multiplication_check"):
+        examples.extend([
+            {"role": "user", "content": instruction.format("(43 - 17) * 6")},
+            {"role": "assistant", "content": "43 - 17 = 26\n26 * 6 = 156\nFINAL: 156"},
+        ])
+    if style in ("worked_example_precedence", "worked_example_partial_products",
+                 "worked_example_multiplication_check", "worked_example_product_then_subtract",
+                 "worked_example_split_product", "worked_example_tens_split", "worked_example_stepwise"):
+        examples.extend([
+            {"role": "user", "content": instruction.format("54 + 5 * 9")},
+            {"role": "assistant", "content": "5 * 9 = 45\n54 + 45 = 99\nFINAL: 99"},
+        ])
+    if style == "worked_example_stepwise":
+        examples[:0] = [
+            {"role": "user", "content": instruction.format("76 * 92 - 36")},
+            {"role": "assistant", "content": STEPWISE_DEMO},
+        ]
+    if style in ("worked_example_product_then_subtract", "worked_example_split_product", "worked_example_tens_split"):
+        if style == "worked_example_tens_split":
+            product = "76 * 9 = 684\n76 * 90 = 6840\n76 * 2 = 152\n6840 + 152 = 6992"
+        elif style == "worked_example_split_product":
+            product = "76 * 92 = 76 * 90 + 76 * 2 = 6840 + 152 = 6992"
+        else:
+            product = "76 * 92 = 6992"
+        examples[:0] = [
+            {"role": "user", "content": instruction.format("76 * 92 - 36")},
+            {"role": "assistant", "content": f"{product}\n6992 - 36 = 6956\nFINAL: 6956"},
+        ]
+    if style == "worked_example_partial_products":
+        examples.extend([
+            {"role": "user", "content": instruction.format("76 * 92 - 36")},
+            {"role": "assistant", "content": (
+                "76 * 9 = 684\n"
+                "76 * 90 = 6840\n"
+                "76 * 2 = 152\n"
+                "6840 + 152 = 6992\n"
+                "6992 - 36 = 6956\n"
+                "FINAL: 6956"
+            )},
+        ])
+    if style == "worked_example_multiplication_check":
+        question["content"] += (
+            " For two-digit multiplication, compute the ones and tens partial products separately. "
+            "Add both partial products before continuing. End with the required FINAL line."
+        )
+    return [*examples, question]
 
 
 def load_predictor(device):
@@ -47,7 +117,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--adapter", type=Path)
     parser.add_argument("--device", choices=["cuda", "mps"], default="cuda")
-    parser.add_argument("--prompt", choices=["starter", "equations"], default="starter")
+    parser.add_argument("--prompt", choices=PROMPT_STYLES, default="starter")
     parser.add_argument("--tokens", choices=[64, 128], type=int, default=64)
     args = parser.parse_args()
     with args.data.open(newline="") as source:

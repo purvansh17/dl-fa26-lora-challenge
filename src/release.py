@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from experiment import ROOT, run
+from predict import PROMPT_STYLES
 from validate import read_traces
 
 
@@ -37,7 +38,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--adapter", required=True, type=Path)
     parser.add_argument("--device", choices=["cuda", "mps"], default="cuda")
-    parser.add_argument("--prompt", required=True, choices=["starter", "equations"])
+    parser.add_argument("--prompt", required=True, choices=PROMPT_STYLES)
     parser.add_argument("--tokens", required=True, type=int, choices=[64, 128])
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -51,13 +52,13 @@ def main():
         for filename in ("adapter_config.json", "adapter_model.safetensors"):
             shutil.copy2(args.adapter / filename, adapter / filename)
         inference = stage / "inference"
-        for src in ("scripts/predict.py", "project2_starterkit/baseline.py", "project2_starterkit/reward.py",
+        for src in ("src/predict.py", "project2_starterkit/baseline.py", "project2_starterkit/reward.py",
                     "project2_starterkit/requirements.txt"):
             target = inference / src
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / src, target)
         for name in ("submission", "replay"):
-            run(inference / "scripts/predict.py", "--data", args.data / "test.csv", "--output", stage / f"{name}.csv",
+            run(inference / "src/predict.py", "--data", args.data / "test.csv", "--output", stage / f"{name}.csv",
                 "--adapter", adapter, "--prompt", args.prompt, "--tokens", args.tokens, "--device", args.device)
             verify(args.data, stage / f"{name}.csv")
         if digest(stage / "submission.csv") != digest(stage / "replay.csv"):

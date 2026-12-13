@@ -22,6 +22,9 @@ for name, contents in SOURCES.items():
 data = next(p.parent for p in Path('/kaggle/input').rglob('validation.csv')
             if all((p.parent / n).is_file() and hashlib.sha256((p.parent/n).read_bytes()).hexdigest() == h
                    for n, h in HASHES.items()))
+# '@input/<glob>' arguments resolve to the directory of the first match under /kaggle/input (e.g. an attached kernel output).
+EXTRA = [str(next(Path('/kaggle/input').rglob(a[len('@input/'):])).parent) if a.startswith('@input/') else a
+         for a in EXTRA]
 python = sys.executable
 subprocess.run([python, '-m', 'pip', 'install', '--break-system-packages', '--disable-pip-version-check', '-q', '-r',
                 str(project / 'project2_starterkit/requirements.txt')], check=True)
@@ -39,15 +42,18 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("slug")
-    parser.add_argument("--entry", default="scripts/experiment.py")
+    parser.add_argument("--entry", default="src/experiment.py")
     parser.add_argument("--source", action="append", default=[])
     parser.add_argument("--arg", action="append", default=[])
+    parser.add_argument("--include", action="append", default=[], type=Path,
+                        help="Extra project file to embed, e.g. runs/colab-tens/training-targets.jsonl")
     args = parser.parse_args()
     dest = ROOT / ".dispatch" / args.slug.split("/")[-1]
     dest.mkdir(parents=True, exist_ok=True)
-    files = [p for p in (ROOT / "scripts").glob("*.py") if p.name != Path(__file__).name]
+    files = [p for p in (ROOT / "src").glob("*.py") if p.name != Path(__file__).name]
     files.extend((ROOT / "project2_starterkit").glob("*.py"))
     files.append(ROOT / "project2_starterkit/requirements.txt")
+    files.extend(ROOT / p for p in args.include)
     source = {str(p.relative_to(ROOT)): p.read_text() for p in sorted(files)}
     hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / "project2_data").glob("*.csv")}
     (dest / "run.py").write_text(f"SOURCES = {source!r}\nHASHES = {hashes!r}\nENTRY = {args.entry!r}\nEXTRA = {args.arg!r}\n" + BOOTSTRAP)

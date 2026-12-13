@@ -1,28 +1,25 @@
 """Select a trained candidate on paired validation outputs and record the comparison."""
 import argparse
 import json
+import re
 from pathlib import Path
 
 from validate import read_traces, score
+
+# Metrics names written by experiment.py and coverage.py. Prompt styles may contain underscores.
+BASELINE = re.compile(r"baseline_(?P<prompt>starter|equations)(?:_(?P<tokens>64|128))?")
+CHECKPOINT = re.compile(r"(?P<run>coverage|grpo_warm)_(?P<steps>\d+)_(?P<prompt>.+)_(?P<tokens>64|128)")
 
 
 def candidates(directory):
     for path in sorted(directory.rglob("*.metrics.json")):
         name = path.name.removesuffix(".metrics.json")
-        if name.startswith("baseline_"):
-            parts = name.split("_")
+        if match := BASELINE.fullmatch(name):
             adapter = path.parent / "baseline" / "adapter"
-            prompt = parts[1]
-            tokens = int(parts[2]) if len(parts) == 3 else 64
-            steps = 150
-        elif name.startswith("coverage_"):
-            _, steps, prompt, tokens = name.split("_")
-            steps, tokens = int(steps), int(tokens)
-            adapter = path.parent / "coverage" / f"checkpoint-{steps}"
-        elif name.startswith("grpo_warm_"):
-            _, _, steps, prompt, tokens = name.split("_")
-            steps, tokens = int(steps), int(tokens)
-            adapter = path.parent / "grpo_warm" / f"checkpoint-{steps}"
+            prompt, tokens, steps = match["prompt"], int(match["tokens"] or 64), 150
+        elif match := CHECKPOINT.fullmatch(name):
+            prompt, tokens, steps = match["prompt"], int(match["tokens"]), int(match["steps"])
+            adapter = path.parent / match["run"] / f"checkpoint-{steps}"
         else:
             continue
         if not (adapter / "adapter_model.safetensors").is_file():
