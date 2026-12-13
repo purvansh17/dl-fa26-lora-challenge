@@ -1,0 +1,10 @@
+{
+  "prompt": "worked_example_split_product",
+  "tokens": 128,
+  "device": "mps",
+  "selected_adapter": "runs/kaggle-stepgrpo-s123/runs/grpo_warm/checkpoint-50",
+  "submission_sha256": "f653762957f6e4a12af678d7b875d552c84420f24473e85c9c7870b1d39a3f11",
+  "adapter_sha256": "838ea62d8a54ff1839dfb46660af46321aa27819dd40d5c6c0b9079cfe184d6c",
+  "replay_verified": true,
+  "rows": 600
+}

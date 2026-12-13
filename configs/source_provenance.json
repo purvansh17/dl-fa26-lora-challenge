@@ -1,0 +1,32 @@
+{
+  "course_data_sha256": {
+    "sample_submission.csv": "8ed3e0255c3d571a26ee80f5bae8130816a1700147b72400639697ecf9c478e8",
+    "test.csv": "f2ecb6f6767e261ddc1e568c4621814af67b9ae1ed87b235e5419ad798da5896",
+    "train.csv": "091ec0cc4610cdcc061d90d5e816e4de31111988b66d01bc0e3e21f4ba3a10c6",
+    "validation.csv": "0c2139d34d23c79f4ba95cef71052e0a715ee4f5d57afa69df458c29d7916731"
+  },
+  "releases": {
+    "sft_59581120": {
+      "trained_on": "NVIDIA A100-SXM4-40GB, bf16",
+      "adapter_sha256": "5debe34544ab5b0476e07380af0f4de93be2ff6032731c2b6004238c02e6db28",
+      "submission_sha256": "d4984f1cfece76fdf5bfe610df3091b28c2ba3e62be1b0bacd4eaa1e22c8a5bd",
+      "release_device": "mps",
+      "inference_source_sha256": {
+        "predict.py": "521e751b02dcc96e4216c9e44182e70ec5aae6fbe7dad9ee0ba47213c66f45c2",
+        "baseline.py": "a2c29325d8790dc055e6b4c9f8eba487816b46cc3073794dec1ffdea1bcc1284",
+        "reward.py": "eb46681c43e577f108c9124063d45476e3a9dd702f0656b580cba7110670b2f9"
+      }
+    },
+    "grpo_59615341": {
+      "trained_on": "NVIDIA Tesla T4, fp16",
+      "adapter_sha256": "838ea62d8a54ff1839dfb46660af46321aa27819dd40d5c6c0b9079cfe184d6c",
+      "submission_sha256": "f653762957f6e4a12af678d7b875d552c84420f24473e85c9c7870b1d39a3f11",
+      "release_device": "mps",
+      "inference_source_sha256": {
+        "predict.py": "521e751b02dcc96e4216c9e44182e70ec5aae6fbe7dad9ee0ba47213c66f45c2",
+        "baseline.py": "a2c29325d8790dc055e6b4c9f8eba487816b46cc3073794dec1ffdea1bcc1284",
+        "reward.py": "c0efdfaa775d22652fd7d8c39b3a8704c3e51ff7e4501215d4044a764fda4958"
+      }
+    }
+  }
+}

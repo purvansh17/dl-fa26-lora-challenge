@@ -1,0 +1,10 @@
+{
+  "prompt": "worked_example_split_product",
+  "tokens": 128,
+  "device": "mps",
+  "selected_adapter": "runs/colab-round4/runs/curr-tens-s123/stage4_review/sft/adapter",
+  "submission_sha256": "d4984f1cfece76fdf5bfe610df3091b28c2ba3e62be1b0bacd4eaa1e22c8a5bd",
+  "adapter_sha256": "5debe34544ab5b0476e07380af0f4de93be2ff6032731c2b6004238c02e6db28",
+  "replay_verified": true,
+  "rows": 600
+}

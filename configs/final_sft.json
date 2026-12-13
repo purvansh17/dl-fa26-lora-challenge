@@ -1,0 +1,27 @@
+{
+  "name": "Curriculum SFT, tens targets, seed 123",
+  "kaggle_submission": 59581120,
+  "script": "src/curriculum.py",
+  "train_csv_sha256": "091ec0cc4610cdcc061d90d5e816e4de31111988b66d01bc0e3e21f4ba3a10c6",
+  "targets": {
+    "options": {
+      "style": "tens",
+      "worked": [
+        "N * N - N",
+        "N * N",
+        "N + N * N",
+        "(N - N) * N"
+      ]
+    },
+    "sha256": "4ee387fe0c60a889787ffcd9dbc91a541dcabebf49298740e31da8e2902446d8"
+  },
+  "options": {
+    "prompt": "worked_example_split_product",
+    "seed": 123,
+    "stage_steps": 300,
+    "lr": 0.0001,
+    "rank": 8,
+    "mlp_rank": 1,
+    "skip_grpo": true
+  }
+}

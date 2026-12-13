@@ -1,0 +1,25 @@
+{
+  "name": "Step-reward GRPO from the seed-123 SFT adapter",
+  "kaggle_submission": 59615341,
+  "script": "src/coverage.py",
+  "selected_checkpoint": 50,
+  "train_csv_sha256": "091ec0cc4610cdcc061d90d5e816e4de31111988b66d01bc0e3e21f4ba3a10c6",
+  "init_adapter": {
+    "path": "final/sft_59581120/adapter",
+    "sha256": "5debe34544ab5b0476e07380af0f4de93be2ff6032731c2b6004238c02e6db28"
+  },
+  "options": {
+    "train_prompt": "worked_example_split_product",
+    "prompt": "worked_example_split_product",
+    "reward_style": "step",
+    "temperature": 1.2,
+    "train_tokens": 128,
+    "tokens": 128,
+    "generations": 8,
+    "multiply_subtract_weight": 6,
+    "retention_stride": 3,
+    "lr": 2e-05,
+    "steps": 200,
+    "interval": 50
+  }
+}
