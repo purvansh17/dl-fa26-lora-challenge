@@ -41,7 +41,7 @@ GRPO added 10 answers to a weaker model but only −3 to +1 to a strong one, bec
 | `final/` | Released adapters, submission CSVs and manifests |
 | `project2_starterkit/` | Course baseline, parser and reward; `reward.py` also holds our training rewards |
 | `kaggle_runs/` | Launch records of the Kaggle GPU jobs |
-| `notebooks/results.ipynb` | Executed analysis: accuracy by difficulty, parameters, training curves, error traces |
+| `notebooks/` | `results.ipynb`: executed analysis (accuracy by difficulty, parameters, training curves, error traces); `rs_grpo.ipynb`: the second pipeline's run |
 | `docs/` | Report (`report.pdf`) and its LaTeX source, experiment record, per-evaluation results, figures |
 | `tests/` | Unit tests for targets, rewards, scoring and release checks |
 
