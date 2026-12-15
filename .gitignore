@@ -44,3 +44,9 @@ kaggle.json
 /docs/report/*.aux
 /docs/report/*.bbl
 /docs/report/main.pdf
+
+# Second-pipeline outputs when its notebook runs inside the repository.
+/src/rs_grpo/*.csv
+/src/rs_grpo/*.jsonl
+/src/rs_grpo/*.summary.json
+/src/rs_grpo/run*/
