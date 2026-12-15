@@ -1,0 +1,30 @@
+{
+  "data": "validation.csv",
+  "adapter": "run/adapter_sft",
+  "num_examples": 300,
+  "invalid_format_count": 8,
+  "avg_completion_chars": 62.3,
+  "hard_decomposition_rate": 0.02,
+  "accuracy": {
+    "all": {
+      "correct": 218,
+      "total": 300,
+      "rate": 0.7267
+    },
+    "easy": {
+      "correct": 89,
+      "total": 100,
+      "rate": 0.89
+    },
+    "medium": {
+      "correct": 70,
+      "total": 100,
+      "rate": 0.7
+    },
+    "hard": {
+      "correct": 59,
+      "total": 100,
+      "rate": 0.59
+    }
+  }
+}

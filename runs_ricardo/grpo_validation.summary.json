@@ -1,0 +1,30 @@
+{
+  "data": "validation.csv",
+  "adapter": "run/adapter",
+  "num_examples": 300,
+  "invalid_format_count": 0,
+  "avg_completion_chars": 58.9,
+  "hard_decomposition_rate": 1.0,
+  "accuracy": {
+    "all": {
+      "correct": 295,
+      "total": 300,
+      "rate": 0.9833
+    },
+    "easy": {
+      "correct": 100,
+      "total": 100,
+      "rate": 1.0
+    },
+    "medium": {
+      "correct": 99,
+      "total": 100,
+      "rate": 0.99
+    },
+    "hard": {
+      "correct": 96,
+      "total": 100,
+      "rate": 0.96
+    }
+  }
+}

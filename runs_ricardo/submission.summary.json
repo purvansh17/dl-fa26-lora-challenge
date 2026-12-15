@@ -1,0 +1,8 @@
+{
+  "data": "test.csv",
+  "adapter": "run/adapter",
+  "num_examples": 600,
+  "invalid_format_count": 0,
+  "avg_completion_chars": 58.0,
+  "hard_decomposition_rate": 1.0
+}

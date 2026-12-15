@@ -1,0 +1,44 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "trainable_parameters": 964608,
+  "parameter_cap": 1000000,
+  "rank": 2,
+  "lora_alpha": 8,
+  "target_modules": [
+    "q_proj",
+    "v_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj"
+  ],
+  "sft_steps": 200,
+  "sft_rejection_stats": {
+    "pass1": {
+      "total_prompts": 1800,
+      "accepted_prompts": 439,
+      "hard_total": 600,
+      "hard_decomposed": 5
+    },
+    "pass2_hard": {
+      "total_prompts": 600,
+      "accepted_prompts": 512,
+      "hard_total": 600,
+      "hard_decomposed": 37
+    },
+    "pass2_other": {
+      "total_prompts": 1200,
+      "accepted_prompts": 1016,
+      "hard_total": 0,
+      "hard_decomposed": 0
+    }
+  },
+  "grpo_steps": 1000,
+  "grpo_stage1_steps": 250,
+  "grpo_stage2_steps": 750,
+  "num_generations": 8,
+  "seconds": 11528.5,
+  "peak_allocated_gib": 7.923,
+  "gpu": "Tesla T4",
+  "steps": 1000,
+  "seed": 42
+}
