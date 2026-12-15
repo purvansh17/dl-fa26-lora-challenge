@@ -1,0 +1,18 @@
+{
+  "name": "Second pipeline: rejection-sampled SFT, then two-stage GRPO",
+  "code": "src/rs_grpo/baseline.py",
+  "notebook": "notebooks/rs_grpo.ipynb",
+  "results": "docs/reports/rs_grpo/",
+  "train_csv_sha256": "091ec0cc4610cdcc061d90d5e816e4de31111988b66d01bc0e3e21f4ba3a10c6",
+  "command": "python src/rs_grpo/baseline.py train --data project2_data/train.csv --steps 1000 --sft-steps 200 --rank 2 --lr 0.0001 --seed 42 --output runs/rs_grpo",
+  "predict": "python src/rs_grpo/baseline.py predict --data project2_data/validation.csv --adapter runs/rs_grpo/adapter --output runs/rs_grpo/grpo_validation.csv",
+  "options": {
+    "lora": "rank 2, alpha 8, dropout 0, on q_proj, v_proj, gate_proj, up_proj, down_proj (964,608 parameters)",
+    "sft": "two rejection-sampled passes of 100 steps; 8 samples per question at T = 0.85 (pass 2: 16 per hard, 4 per other); lr 1e-4 -> 1e-5 cosine",
+    "grpo": "1,000 steps, G = 8, 4 questions per update, 128 tokens, T = 0.9, beta = 0.01; 250 steps lr 5e-5 constant, then 750 steps with hard rows x4 at lr 4e-5 cosine",
+    "reward": "src/rs_grpo/reward.py arithmetic_reward (decomposition-aware, length-penalized)",
+    "gpu": "Tesla T4, 192 min, peak 7.92 GiB"
+  },
+  "validation": {"frozen": 0, "sft": 218, "grpo": 295},
+  "note": "Adapter weights are not committed. The run's test predictions are in docs/reports/rs_grpo/submission.csv; no Kaggle score is reported for this run."
+}

@@ -74,7 +74,7 @@ Our main findings are:
 \begin{itemize}
 \item \textbf{Showing the work is the main lever.} Two worked demonstrations in the prompt alone lift the frozen model from 139 to 256/300. The hardest pattern, \ex{N * N - N}, goes from 1/50 to 23/50.
 \item \textbf{Long, staged supervised training was the breakthrough.} A four-stage curriculum~\cite{curriculum} of supervised training (1,200 steps, about 5 epochs) on worked solutions derived from the training rows gives 294--299/300 (mean 296.2 over 28 seeds). Earlier worked-solution runs of 50 steps (about 0.2 epochs) stalled at 287.
-\item \textbf{GRPO's contribution depends on how much the model still gets wrong.} On a weaker starting point, GRPO added 10 answers (283 to 293). On a 297--299 model, 88--92\% of GRPO groups have identical rewards, so there is almost no gradient. There, GRPO changes the score by $-3$ to $+1$.
+\item \textbf{GRPO's contribution depends on how much the model still gets wrong.} On a weaker starting point, GRPO added 10 answers (283 to 293). On a 297--299 model, 88--92\% of GRPO groups have identical rewards, so there is almost no gradient. There, GRPO changes the score by $-3$ to $+1$. In a second pipeline that starts from a weaker, self-trained model (Section~\ref{sec:second}), GRPO raised validation from 218 to 295/300.
 \item \textbf{The remaining errors are digit-level slips on unseen numbers.} The model solves 1,799 of the 1,800 training questions. Between random seeds, the same recipe ranges from 294 to 299/300 (standard deviation 1.4), so one-point differences are within seed noise.
 \end{itemize}
 
@@ -108,19 +108,20 @@ Prompt design alone moved the frozen model a long way (Table~\ref{tab:patterns})
 
 \subsection{LoRA configuration}
 
-LoRA adds $r(d_\mathrm{in} + d_\mathrm{out})$ parameters per adapted matrix. Qwen2.5-0.5B has 24 layers, hidden size 896, a 128-wide value projection (grouped-query attention) and a 4,864-wide MLP. We compared three placements near the cap (Table~\ref{tab:placement}; results in Table~\ref{tab:capacity}). All runs use $\alpha = 2r$ (scale 2), dropout 0 and frozen base weights. The final adapter is q/v rank 8 plus MLP rank 1: $540{,}672 + 24 \times 3 \times (896 + 4{,}864) = 955{,}392$ trainable parameters.
+LoRA adds $r(d_\mathrm{in} + d_\mathrm{out})$ parameters per adapted matrix. Qwen2.5-0.5B has 24 layers, hidden size 896, a 128-wide value projection (grouped-query attention) and a 4,864-wide MLP. We compared four placements near the cap (Table~\ref{tab:placement}; results in Tables~\ref{tab:capacity} and~\ref{tab:second}). All runs use $\alpha = 2r$ (scale 2), dropout 0 and frozen base weights. The final adapter is q/v rank 8 plus MLP rank 1: $540{,}672 + 24 \times 3 \times (896 + 4{,}864) = 955{,}392$ trainable parameters.
 
 \begin{table}[!htbp]
 \centering
 \caption{LoRA placements compared near the parameter cap}
 \label{tab:placement}
-\begin{tabularx}{\linewidth}{@{}l r X X@{}}
+\begin{tabularx}{\linewidth}{@{}l r >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Placement} & \textbf{Parameters} & \textbf{Pros} & \textbf{Cons}\\
 \midrule
 q, v rank 8 (starter) & 540,672 & Cheapest; matches the baseline & Uses only 54\% of the budget\\
 q, v rank 14 & 946,176 & More attention capacity & No access to the MLP, where arithmetic facts are thought to live\\
 q, v rank 8 + MLP rank 1 (gate, up, down) & 955,392 & Touches every MLP in every layer at small cost & Rank-1 MLP updates are very low-dimensional\\
+q, v, gate, up, down rank 2 (second pipeline) & 964,608 & Adapts every projection with a uniform rank & Rank 2 limits each attention update\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -330,6 +331,36 @@ Curriculum, tens s42, fp16 (step reward, 1.2) & 299 & 296 & 296 & 296 & 296\\
 \tablenote{GRPO helps most when supervised training leaves many errors (+10 for Option B). On a near-perfect model it reshuffles near-tie answers (s42 lost 3; s123 fixed two, lost one). A rerun of s123 scored 297 at every checkpoint, so its gain of one is noise. The final model is s123 at step 50.}
 \end{table}
 
+\subsection{A second pipeline: self-generated SFT, then long GRPO}
+\label{sec:second}
+
+To measure GRPO from a weaker starting point, we also trained a second pipeline (\ex{src/rs\_grpo/}). It puts LoRA rank 2 on all five projections (\ex{q}, \ex{v}, \ex{gate}, \ex{up}, \ex{down}; $\alpha = 4r$), 964,608 trainable parameters, and uses a fixed prompt that asks for equations and a tens/ones split of two-digit products. Its supervised warm start uses only the model's own verified outputs, as in STaR~\cite{star}: for each training question it samples 8 completions at temperature 0.85 and keeps the shortest one that contains an equation and reaches the training label. Pass 1 accepted 439 of 1,800 questions. After 100 SFT steps, pass 2 resampled the hard questions 16 times (512 of 600 accepted) and the rest 4 times (1,016 of 1,200), for 100 more steps; learning rate $10^{-4}$ decaying to $10^{-5}$. GRPO then ran 1,000 steps ($G = 8$, four questions per update, 128 tokens, $T = 0.9$, $\beta = 0.01$): 250 steps on all rows at learning rate $5 \times 10^{-5}$, then 750 steps with hard rows weighted four times at $4 \times 10^{-5}$ with cosine decay. The reward extends the starter reward: correct hard answers earn 1.0 only with a tens/ones decomposition (0.5--0.65 otherwise), completions longer than 180 characters are lightly penalized, and wrong answers that attempt a decomposition earn 0.15 instead of 0.1. Training took 192 minutes on a Tesla T4 (peak 7.9 GiB).
+
+\begin{table}[!htbp]
+\centering
+\caption{Second pipeline: validation before and after GRPO (out of 100 per difficulty, 50 per pattern)}
+\label{tab:second}
+\begin{tabularx}{\linewidth}{@{}X r r r r r r r@{}}
+\toprule
+\textbf{Model} & \textbf{Overall} & \textbf{Easy} & \textbf{Medium} & \textbf{Hard} & \ex{N * N} & \ex{N * N - N} & \textbf{Invalid}\\
+\midrule
+Frozen base, this prompt & 0 (0.0\%) & 0 & 0 & 0 & 0 & 0 & 298\\
+Self-generated SFT (200 steps) & 218 (72.7\%) & 89 & 70 & 59 & 32 & 11 & 8\\
+\textbf{+ GRPO (1,000 steps)} & \textbf{295 (98.3\%)} & \textbf{100} & \textbf{99} & \textbf{96} & \textbf{49} & \textbf{47} & \textbf{0}\\
+\bottomrule
+\end{tabularx}
+\tablenote{Scored with the course parser on a T4 (fp16). With this longer prompt the frozen model never writes a valid final line.}
+\end{table}
+
+Here GRPO added 77 answers, most of them on the two multiplication patterns, and removed every invalid answer. This is the clearest GRPO gain in the project, and it agrees with Table~\ref{tab:grpo}: GRPO helps when the starting model still gets many training questions wrong. Even so, only about 20--25\% of groups had any reward difference (Fig.~\ref{fig:second}c), so the gain came from many updates with a small signal each. The pipeline did not reach the curriculum SFT models (297--299), and its test predictions differ from submission 59581120 on 13 of 600 rows.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/second_pipeline_curves.pdf}
+\caption{Second pipeline. (a) Supervised loss over the two rejection-sampled passes (S1, S2). (b) Mean GRPO training reward. (c) Share of groups whose completions did not all earn the same reward.}
+\label{fig:second}
+\end{figure}
+
 \subsection{Why GRPO stalls: flat reward groups and temperature}
 \label{sec:stall}
 
@@ -438,7 +469,7 @@ Generative-AI tools (OpenAI Codex and Anthropic Claude, via Claude Code) assiste
 
 \section{Conclusion}
 
-Our final private score is \textbf{0.99285 (417 of 420)}, from a 955,392-parameter LoRA on the frozen Qwen2.5-0.5B-Instruct, against 46.3\% validation accuracy for the frozen model and 47.7\% for the supplied GRPO recipe. Worked demonstrations in the prompt and long curriculum supervision on worked solutions produced almost all of that gain. GRPO helped a weaker model but had almost no reward signal left once supervised training was strong. The clearest evaluation lesson is that, at this accuracy, seed noise and the small public split are as large as the differences between our best models.
+Our final private score is \textbf{0.99285 (417 of 420)}, from a 955,392-parameter LoRA on the frozen Qwen2.5-0.5B-Instruct, against 46.3\% validation accuracy for the frozen model and 47.7\% for the supplied GRPO recipe. Worked demonstrations in the prompt and long curriculum supervision on worked solutions produced almost all of that gain. GRPO helped weaker models (+10 answers in Option B and +77 in the second pipeline) but had almost no reward signal left once supervised training was strong. The clearest evaluation lesson is that, at this accuracy, seed noise and the small public split are as large as the differences between our best models.
 
 \FloatBarrier
 \bibliographystyle{IEEEtran}

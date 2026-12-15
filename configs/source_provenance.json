@@ -28,5 +28,15 @@
         "reward.py": "c0efdfaa775d22652fd7d8c39b3a8704c3e51ff7e4501215d4044a764fda4958"
       }
     }
+  },
+  "rs_grpo": {
+    "source_commit": "2d82dd2",
+    "source_path": "runs_ricardo/",
+    "moved_to": [
+      "src/rs_grpo/",
+      "notebooks/rs_grpo.ipynb",
+      "docs/reports/rs_grpo/"
+    ],
+    "not_kept": "copied base-model tokenizer files, PEFT model cards, training_args.bin and a duplicate requirements.txt (available in the source commit)"
   }
 }

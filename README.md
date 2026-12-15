@@ -36,7 +36,7 @@ GRPO added 10 answers to a weaker model but only −3 to +1 to a strong one, bec
 
 | Path | Contents |
 |---|---|
-| `src/` | Targets, training, inference, evaluation, release and report code |
+| `src/` | Targets, training, inference, evaluation, release and report code; `src/rs_grpo/` is the second pipeline (rejection-sampled SFT, then GRPO) |
 | `configs/` | Final SFT and GRPO recipes, and source provenance |
 | `final/` | Released adapters, submission CSVs and manifests |
 | `project2_starterkit/` | Course baseline, parser and reward; `reward.py` also holds our training rewards |
@@ -45,7 +45,7 @@ GRPO added 10 answers to a weaker model but only −3 to +1 to a strong one, bec
 | `docs/` | Report (`report.pdf`) and its LaTeX source, experiment record, per-evaluation results, figures |
 | `tests/` | Unit tests for targets, rewards, scoring and release checks |
 
-`src/train.py` is the entry point for the final model. `src/run_option_b.py` is the earlier 293/300 pipeline, kept for comparison.
+`src/train.py` is the entry point for the final model. The second pipeline in the report (Section V-E, 295/300) is `src/rs_grpo/`, with its recipe in [`configs/rs_grpo.json`](configs/rs_grpo.json), notebook in `notebooks/rs_grpo.ipynb` and results in [`docs/reports/rs_grpo/`](docs/reports/rs_grpo/). `src/run_option_b.py` is the earlier 293/300 pipeline, kept for comparison.
 
 ## Setup
 
