@@ -191,6 +191,7 @@ def build(args):
 
     def figure(fig, name, width, caption):
         fig.savefig(figures / f"{name}.png", dpi=200)
+        fig.savefig(figures / f"{name}.pdf")  # vector copy for the LaTeX report
         buffer = io.BytesIO()
         fig.savefig(buffer, format="png", dpi=200)
         w, h = fig.get_size_inches()

@@ -1,0 +1,446 @@
+% Project 2 report in the Project 1 (Team Aegis) template:
+% IEEE conference typography adapted to a single-column course report.
+% Build from this folder with:  tectonic main.tex   (or XeLaTeX/pdfLaTeX + BibTeX)
+\RequirePackage[T1]{fontenc}
+\documentclass[conference,onecolumn,10pt,letterpaper]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage{amsmath,amssymb}
+\usepackage[final]{microtype}
+\usepackage{graphicx,booktabs,tabularx,array}
+\usepackage{caption}
+\usepackage[numbers,sort&compress]{natbib}
+\PassOptionsToPackage{obeyspaces}{url}
+\usepackage{xurl}
+\usepackage{needspace,etoolbox}
+\usepackage{titlesec}
+\usepackage{placeins}
+\usepackage{fancyvrb}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Teaching a 0.5B Language Model Integer Arithmetic with a Sub-Million-Parameter LoRA},
+  pdfauthor={Purvansh Arora and Ricardo Diaz},
+  pdfsubject={NYU Tandon Deep Learning Project 2, Fall 2026}}
+\urlstyle{tt}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\captionsetup[table]{font=footnotesize,labelfont=sc,labelsep=newline,
+  justification=centering,singlelinecheck=false,skip=5pt}
+\captionsetup[figure]{font=footnotesize,labelsep=period,
+  justification=raggedright,singlelinecheck=false,skip=5pt}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\pretocmd{\section}{\Needspace{6\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{4\baselineskip}}{}{}
+\titleformat{\section}[block]{\normalfont\large\bfseries}{\thesection.}{0.75em}{}[\vspace{2pt}\titlerule]
+\titleformat{\subsection}[block]{\normalfont\fontsize{11}{13}\selectfont\bfseries}{\thesubsection.}{0.75em}{}
+\titlespacing*{\section}{0pt}{18pt plus 2pt minus 2pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt plus 2pt minus 1pt}{5pt}
+\raggedbottom
+\pagestyle{plain}
+
+% Expressions, file names and worked traces.
+\newcommand{\ex}[1]{\texttt{#1}}
+\newcommand{\tablenote}[1]{\par\vspace{2pt}{\footnotesize\centering #1\par}}
+\DefineVerbatimEnvironment{trace}{Verbatim}{fontsize=\footnotesize,xleftmargin=2em}
+
+\title{Teaching a 0.5B Language Model Integer Arithmetic with a Sub-Million-Parameter LoRA: Curriculum Supervision, Then GRPO}
+\author{
+\IEEEauthorblockN{Purvansh Arora}
+\IEEEauthorblockA{\textit{New York University}\\
+NYU Tandon School of Engineering\\New York, NY, USA}
+\and
+\IEEEauthorblockN{Ricardo Diaz}
+\IEEEauthorblockA{\textit{New York University}\\
+NYU Tandon School of Engineering\\New York, NY, USA}
+}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+\begin{center}
+\footnotesize Team Aegis\quad\textbar\quad Deep Learning Project 2, Fall 2026\quad\textbar\quad Kaggle competition \texttt{nyu-dl-f26-project-2}\\[3pt]
+\textbf{Code, adapter, submission and inference script:} \url{https://github.com/purvansh17/dl-fa26-lora-challenge}
+\end{center}
+\vspace{2pt}
+
+\section{Overview and summary of findings}
+
+We adapt the frozen Qwen2.5-0.5B-Instruct model~\cite{qwen25} with LoRA~\cite{lora} (at most 1M trainable parameters) to answer integer arithmetic questions, ending each answer with a \ex{FINAL:} line. The frozen model with the supplied prompt answers 139/300 validation questions (46.3\%); the supplied GRPO recipe reaches 143/300 (47.7\%). Our final adapter (\textbf{955,392 trainable parameters}) reaches \textbf{298/300 (99.3\%)}, with 100/100 easy, 100/100 medium and 98/100 hard questions, and scores 0.98888 public (178 of 180) and 0.99047 private (416 of 420) on Kaggle. Its supervised-only parent, our other final submission, scores 0.99444 public (179 of 180) and \textbf{0.99285 private} (417 of 420), the team's final score.
+
+Our main findings are:
+\begin{itemize}
+\item \textbf{Showing the work is the main lever.} Two worked demonstrations in the prompt alone lift the frozen model from 139 to 256/300. The hardest pattern, \ex{N * N - N}, goes from 1/50 to 23/50.
+\item \textbf{Long, staged supervised training was the breakthrough.} A four-stage curriculum~\cite{curriculum} of supervised training (1,200 steps, about 5 epochs) on worked solutions derived from the training rows gives 294--299/300 (mean 296.2 over 28 seeds). Earlier worked-solution runs of 50 steps (about 0.2 epochs) stalled at 287.
+\item \textbf{GRPO's contribution depends on how much the model still gets wrong.} On a weaker starting point, GRPO added 10 answers (283 to 293). On a 297--299 model, 88--92\% of GRPO groups have identical rewards, so there is almost no gradient. There, GRPO changes the score by $-3$ to $+1$.
+\item \textbf{The remaining errors are digit-level slips on unseen numbers.} The model solves 1,799 of the 1,800 training questions. Between random seeds, the same recipe ranges from 294 to 299/300 (standard deviation 1.4), so one-point differences are within seed noise.
+\end{itemize}
+
+\section{Task and evaluation protocol}
+
+The data~\cite{handout} has 1,800 training, 300 validation and 600 test questions. Each split has equal numbers of easy (\ex{N + N}, \ex{N - N}), medium (\ex{N * N}, \ex{N + N * N}) and hard (\ex{N * N - N}, \ex{(N - N) * N}) questions, 50 validation questions per pattern. All numbers below use the competition rules: one greedy completion, at most 128 new tokens, a fixed prompt template and the supplied \ex{FINAL:} parser. Only \ex{train.csv} is used for optimization. Validation is used only for evaluation and model selection. Every submission reported here contains only the adapted model's own single greedy outputs.
+
+\section{Methodology}
+
+\subsection{Prompt: worked demonstrations}
+
+Every model from Option B onward uses the same fixed prompt (\ex{worked\_example\_split\_product}). It contains the instruction ``Calculate \{expression\} using standard order of operations. Write one short equation per operation. On the last line write FINAL: followed by the integer result.'' and two worked exchanges in the chat template. The first shows the tens-and-ones split of a two-digit product, the second shows multiplication before addition:
+
+\noindent\begin{minipage}[t]{0.55\linewidth}
+\begin{trace}
+76 * 92 = 76 * 90 + 76 * 2 = 6840 + 152 = 6992
+6992 - 36 = 6956
+FINAL: 6956
+\end{trace}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.4\linewidth}
+\begin{trace}
+5 * 9 = 45
+54 + 45 = 99
+FINAL: 99
+\end{trace}
+\end{minipage}
+\vspace{4pt}
+
+Prompt design alone moved the frozen model a long way (Table~\ref{tab:patterns}). The weakest pattern was always \ex{N * N - N}. Swapping in the split-product demonstration at inference raised an existing rank-8 GRPO adapter from 276 to 279/300, and retraining GRPO with that prompt gave 280.
+
+\subsection{LoRA configuration}
+
+LoRA adds $r(d_\mathrm{in} + d_\mathrm{out})$ parameters per adapted matrix. Qwen2.5-0.5B has 24 layers, hidden size 896, a 128-wide value projection (grouped-query attention) and a 4,864-wide MLP. We compared three placements near the cap (Table~\ref{tab:placement}; results in Table~\ref{tab:capacity}). All runs use $\alpha = 2r$ (scale 2), dropout 0 and frozen base weights. The final adapter is q/v rank 8 plus MLP rank 1: $540{,}672 + 24 \times 3 \times (896 + 4{,}864) = 955{,}392$ trainable parameters.
+
+\begin{table}[!htbp]
+\centering
+\caption{LoRA placements compared near the parameter cap}
+\label{tab:placement}
+\begin{tabularx}{\linewidth}{@{}l r X X@{}}
+\toprule
+\textbf{Placement} & \textbf{Parameters} & \textbf{Pros} & \textbf{Cons}\\
+\midrule
+q, v rank 8 (starter) & 540,672 & Cheapest; matches the baseline & Uses only 54\% of the budget\\
+q, v rank 14 & 946,176 & More attention capacity & No access to the MLP, where arithmetic facts are thought to live\\
+q, v rank 8 + MLP rank 1 (gate, up, down) & 955,392 & Touches every MLP in every layer at small cost & Rank-1 MLP updates are very low-dimensional\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Worked-solution targets for supervised training}
+
+The supplied labels contain only the final integer. For supervised training, \ex{src/worked\_targets.py} rewrites each of the 1,800 training rows' own expressions into a worked solution, using fixed rules (split a two-digit multiplier into tens and ones, multiply before adding, and so on). \textit{Disclosure:} these targets are computed by a deterministic program from the supplied training questions. They add no new problems, and every target is checked to end in the supplied label. The instructor confirmed on the course Slack (December 11, 2026) that program-written solutions for the training questions are acceptable. At inference the model writes all working itself, and no arithmetic tool is used. The final \textit{tens} format for \ex{N * N - N} first computes a two-digit by one-digit product in small steps (the step where the model most often slipped), then the split:
+
+\begin{trace}
+57 * 7 = 50 * 7 + 7 * 7 = 350 + 49 = 399
+57 * 79 = 57 * 70 + 57 * 9 = 3990 + 513 = 4503
+4503 - 22 = 4481
+FINAL: 4481
+\end{trace}
+
+\noindent\ex{N * N} rows use the same small-step form (\ex{79 * 9 = 70 * 9 + 9 * 9 = 630 + 81 = 711}), the other two multi-step patterns show one line per operation, and \ex{N + N} and \ex{N - N} keep a bare \ex{FINAL:} line. The longest target is 95 tokens, inside the 128-token limit. Table~\ref{tab:formats} compares seven formats.
+
+\subsection{Curriculum supervised training (SFT warm start)}
+
+\ex{src/curriculum.py} trains four stages of 300 steps each (batch 8, completion-only loss, learning rate $10^{-4}$ with warmup and cosine decay restarted per stage, seed-controlled): (1) single operations, (2) \ex{N + N * N} and \ex{(N - N) * N}, (3) \ex{N * N - N} only, (4) a review of all 1,800 rows. That is about 5.3 epochs overall and 9.3 on \ex{N * N - N}. The earlier 50-step warm starts covered about 0.2 epochs, and this was the gap. Fig.~\ref{fig:dynamics}a shows the loss.
+
+Option B, our earlier and shorter pipeline, is kept as a comparison. It runs (1) supervised training on the bare labels, then (2) a STaR-style~\cite{star} stage that samples the model's own completions on the training questions and fine-tunes on the 1,584 that reach the correct label, then (3) GRPO with the split-product reward.
+
+\subsection{GRPO}
+
+We use TRL 0.18.1's \ex{GRPOTrainer}~\cite{trl} (\ex{src/coverage.py}), which implements GRPO~\cite{deepseekmath}. For each training question the policy samples a group of $G$ completions. Each completion gets a reward $R_i$, and its advantage within the group is
+\begin{equation}
+\hat{A}_i = \frac{R_i - \bar{R}}{s_R + \epsilon}.
+\end{equation}
+The loss raises the log-probability of tokens in above-average completions and lowers it for below-average ones, plus a penalty $\beta \cdot \mathrm{KL}$ to the frozen reference model. We take one optimization pass per batch, so the importance ratio is 1 and PPO-style clipping never activates. If every completion in a group earns the same reward, all advantages are zero and the group contributes only the KL term. TRL logs this share as \ex{frac\_reward\_zero\_std}, and it turned out to be the quantity that explains our GRPO results.
+
+We tested three rewards, all computed against the training label:
+\begin{itemize}
+\item \textbf{Starter:} 1 for a correct answer, 0.1 for a wrong integer, 0 for an unparseable answer.
+\item \textbf{Split product:} 1.15 for a correct answer with a correct tens/ones split, and 1 otherwise if correct. Wrong answers get partial credit (0.05--0.7) for each correct partial product, sum and closeness to the label, so all-wrong groups still have a signal.
+\item \textbf{Step (process) reward}~\cite{lightman}: every \ex{=} step is checked as integer arithmetic. Correct with clean working gives 1.2; correct after a wrong step gives 1.0; wrong gives $0.1 + 0.4 \times$ (share of steps correct before the first error); unparseable gives 0.
+\end{itemize}
+
+Settings after the warm start: $G = 8$, two questions per update (16 completions), 128 training tokens, learning rate $2 \times 10^{-5}$ with linear decay over 200 steps, $\beta = 0.02$, and checkpoints scored every 50 steps. The training mix keeps every \ex{N * N - N} row six times and every third other row (2,300 rows), since the other patterns were already near 100\%. The temperature is 0.9 for the split-product reward and 1.2 for the step reward (Section~\ref{sec:stall}). The supplied baseline uses $G = 4$, 64 tokens, the starter prompt and reward, and 150 steps.
+
+\subsection{What we learned while designing}
+
+\begin{itemize}
+\item Supervised training on worked solutions for one pattern only, with bare answers elsewhere, hurt the other patterns (222/300). Worked steps must cover every multi-step pattern.
+\item More lines give more chances to slip. Splitting every addition and subtraction into small steps (\textit{stepwise}) fixed \ex{N * N} but cost \ex{N * N - N} (41/50). Add steps only where errors actually occur.
+\item Partial-credit rewards help only when groups contain wrong answers. Once supervised training made the model nearly perfect on its training rows, no reward design could restore the GRPO signal at the default temperature.
+\item Seed noise (about $\pm$1.4 answers) is as large as most single-run effects. Compare recipes on at least two seeds.
+\end{itemize}
+
+\section{Final model and Kaggle results}
+
+\begin{table}[!htbp]
+\centering
+\caption{Final configuration}
+\label{tab:final}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Item} & \textbf{Final model}\\
+\midrule
+Base model & Qwen2.5-0.5B-Instruct, frozen weights\\
+LoRA & \ex{q\_proj}, \ex{v\_proj} rank 8 + \ex{gate}/\ex{up}/\ex{down\_proj} rank 1, $\alpha = 2r$, dropout 0, all 24 layers\\
+Trainable parameters & \textbf{955,392} (cap 1,000,000)\\
+Supervised stage & 4 $\times$ 300 steps, tens targets, seed 123; NVIDIA A100-40GB, 24.4 min, peak 2.15 GiB allocated (the same recipe takes 23.3 min on a Tesla T4)\\
+GRPO stage & Step reward, $T = 1.2$, $G = 8$, 200 planned steps; checkpoint at step 50 selected. Tesla T4, 26.8 min for 200 steps, peak 1.44 GiB\\
+Inference & \ex{worked\_example\_split\_product} prompt, greedy, max 128 new tokens, fp16\\
+Validation & \textbf{298/300 (99.3\%)}: easy 100/100, medium 100/100, hard 98/100; 0 invalid\\
+Kaggle public (180 rows) & 0.98888 (submission 59615341); its SFT-only parent scored 0.99444 (59581120)\\
+Kaggle private (420 rows) & 0.99047 (submission 59615341); its SFT-only parent scored \textbf{0.99285} (59581120), the better of our two final submissions\\
+\bottomrule
+\end{tabularx}
+\tablenote{Training times are wall-clock times for the logged stages.}
+\end{table}
+
+We made 14 submissions with validation scores of 297--299 (Table~\ref{tab:submissions}). Any two of them differ on only 1--8 of 600 test rows, and their public scores span three questions (176--179 of 180). One public question is worth 0.56 points, so the public ranking among them is mostly noise: the sweep model with the best validation score (299) scored 0.98888, while two that validated at 297 scored 0.99444. We report the step-reward GRPO checkpoint as the final model because it includes the required GRPO stage and no GRPO-trained model validated higher. Our two final submissions were 59581120 and 59615341. The private scores (420 rows) confirm the noise: the ten sweep seeds span 0.98095--0.99285 privately, the 299-validation seed has the lowest private score of the ten, and public rank does not predict private rank.
+
+\begin{table}[!htbp]
+\centering
+\caption{Selected Kaggle submissions, newest model family first}
+\label{tab:submissions}
+\begin{tabularx}{\linewidth}{@{}l X l c c c@{}}
+\toprule
+\textbf{Submission} & \textbf{Model} & \textbf{Training} & \textbf{Validation (fp16)} & \textbf{Public} & \textbf{Private}\\
+\midrule
+59581120 & Curriculum SFT, tens targets, seed 123 & SFT only & 297/300 & 0.99444 & \textbf{0.99285}\\
+59615341 & \quad + step-reward GRPO, step 50 & SFT + GRPO & 298/300 & 0.98888 & 0.99047\\
+59611045 & Curriculum SFT, tens targets, seed 42 & SFT only & 299/300 & 0.98888 & 0.98809\\
+59570899 & Curriculum SFT, combined targets, seed 42 & SFT only & 298/300 & 0.98333 & 0.99047\\
+59557579 & Option B: SFT, self-trace SFT, GRPO step 100 & SFT + GRPO & 293/300 & 0.98333 & 0.96428\\
+10 sweep seeds & Same recipe as 59581120, other seeds & SFT only & 297--299/300 & 0.97777--0.99444 & 0.98095--0.99285\\
+59527669 & Split-product prompt, GRPO step 50 (rank 8) & SFT + GRPO & 280/300 & 0.92222 & 0.91666\\
+\bottomrule
+\end{tabularx}
+\tablenote{59581120 and 59615341 were our two final submissions. Every CSV was regenerated in a fresh process from the released adapter and matched byte for byte before upload.}
+\end{table}
+
+\FloatBarrier
+\section{Results}
+
+\subsection{Frozen model, supplied baseline and final method}
+
+\begin{table}[!htbp]
+\centering
+\caption{Validation accuracy by difficulty (300 questions, 100 per difficulty)}
+\label{tab:difficulty}
+\begin{tabularx}{\linewidth}{@{}X r r r r r@{}}
+\toprule
+\textbf{Model} & \textbf{Overall} & \textbf{Easy} & \textbf{Medium} & \textbf{Hard} & \textbf{Invalid}\\
+\midrule
+Frozen base, supplied prompt & 139 (46.3\%) & 95 & 41 & 3 & 2\\
+Supplied GRPO recipe (q/v r8, 150 steps) & 143 (47.7\%) & 97 & 43 & 3 & 0\\
+Frozen base, worked-demonstration prompt & 256 (85.3\%) & 93 & 90 & 73 & 3\\
+SFT warm start on bare answers, supplied prompt & 167 (55.7\%) & 99 & 63 & 5 & 0\\
+Option B: stage-1 SFT (answers) & 262 (87.3\%) & 98 & 98 & 66 & 16\\
+Option B: + SFT on own verified traces & 283 (94.3\%) & 100 & 98 & 85 & 0\\
+Option B: + GRPO step 100 (split reward) & 293 (97.7\%) & 100 & 98 & 95 & 1\\
+Final, SFT only (curriculum, tens, seed 123) & 297 (99.0\%) & 100 & 100 & 97 & 0\\
+\textbf{Final, SFT + GRPO (step reward, step 50)} & \textbf{298 (99.3\%)} & \textbf{100} & \textbf{100} & \textbf{98} & \textbf{0}\\
+\bottomrule
+\end{tabularx}
+\tablenote{Rows 1--4 were run on Apple Metal, Option B on a T4, and the final rows on a T4 (fp16). The final SFT-only adapter scores 298/300 when evaluated in bf16 on an A100 (Section~\ref{sec:compute}).}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Correct answers out of 50 per question pattern}
+\label{tab:patterns}
+\begin{tabularx}{\linewidth}{@{}X r r r r r r@{}}
+\toprule
+\textbf{Model} & \ex{N + N} & \ex{N - N} & \ex{N * N} & \ex{N + N * N} & \ex{(N - N) * N} & \ex{N * N - N}\\
+\midrule
+Frozen, supplied prompt & 49 & 46 & 39 & 2 & 2 & 1\\
+Supplied GRPO recipe & 49 & 48 & 41 & 2 & 2 & 1\\
+Frozen, demonstrations & 49 & 44 & 49 & 41 & 50 & 23\\
+\textbf{Final (SFT + GRPO)} & \textbf{50} & \textbf{50} & \textbf{50} & \textbf{50} & \textbf{50} & \textbf{48}\\
+\bottomrule
+\end{tabularx}
+\tablenote{The frozen model solves almost no multi-step question with the supplied prompt and usually answers with a bare guess (Section~\ref{sec:examples}).}
+\end{table}
+
+\subsection{Controlled variation: worked-target format}
+
+Holding the prompt, adapter, curriculum and seed fixed (seed 42), we changed only the worked solutions in the supervised targets (Table~\ref{tab:formats}).
+
+\begin{table}[!htbp]
+\centering
+\caption{Supervised-only validation after the 1,200-step curriculum, seed 42}
+\label{tab:formats}
+\begin{tabularx}{\linewidth}{@{}l X r r r l@{}}
+\toprule
+\textbf{Target format} & \textbf{What changes} & \textbf{Overall} & \ex{N*N} & \ex{N*N-N} & \textbf{Hardware}\\
+\midrule
+split & tens/ones split on \ex{N * N - N}; bare \ex{N * N} & 296 & 48 & 48 & A100 bf16\\
+stepwise & every sum and difference also split into steps & 291 & 50 & 41 & A100 bf16\\
+combined & split, plus small-step \ex{N * N} & \textbf{298} & 50 & 48 & A100 bf16\\
+tens & combined, plus a small-step $a \times$ (tens digit) line & \textbf{298} & 50 & \textbf{49} & A100 bf16\\
+clean & combined, plus borrow-safe subtraction & 297 & 50 & 47 & T4 fp16\\
+reversed digits & \ex{N * N - N} written least-significant digit first & 258 & 48 & 10 & T4 fp16\\
+\bottomrule
+\end{tabularx}
+\tablenote{A tens variant that also wrote the tens product explicitly (tens10) scored 296 on two seeds. Reversed digits, which helps small models trained from scratch, failed badly on the pretrained model (258 and 255 on two seeds): the model learned the layout but not reversed arithmetic.}
+\end{table}
+
+\subsection{Controlled variation: LoRA placement, seed and stage length}
+
+\begin{table}[!htbp]
+\centering
+\caption{LoRA placement, seed and hard-stage length (combined targets, curriculum SFT)}
+\label{tab:capacity}
+\begin{tabularx}{\linewidth}{@{}X r l l@{}}
+\toprule
+\textbf{Variation} & \textbf{Parameters} & \textbf{Seed A} & \textbf{Seed B}\\
+\midrule
+q/v rank 8 + MLP rank 1 & 955,392 & 298 (s42, A100) & 297 (s7, A100)\\
+q/v rank 14, no MLP & 946,176 & 298 (s42, T4) & 295 (s123, T4)\\
+Hard stage 600 steps instead of 300 (combined / tens, s42, T4) & 955,392 & 297 & 295\\
+\bottomrule
+\end{tabularx}
+\tablenote{Placement makes little difference at this budget. Seed variance is as large as the placement effect, and a longer hard stage did not help. Before the curriculum, with only 50 SFT steps, the same comparison gave 275 (q/v r14, SFT), 274 (r8 + MLP r1, SFT) and 275 (q/v r8 after GRPO).}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{figures/seed_sweep.pdf}
+\caption{The same recipe (tens targets, curriculum SFT) trained with 28 seeds: mean 296.2, standard deviation 1.4. Ten of the 26 sweep seeds passed the 297 bar and have replay-verified releases. Scores of 297--299 are mostly the lucky tail of one recipe, not better recipes.}
+\label{fig:seeds}
+\end{figure}
+
+\subsection{GRPO's contribution, reported separately}
+
+\begin{table}[!htbp]
+\centering
+\caption{Validation before and after GRPO (out of 300)}
+\label{tab:grpo}
+\begin{tabularx}{\linewidth}{@{}X r r r r r@{}}
+\toprule
+\textbf{Start point (reward, temperature)} & \textbf{Before GRPO} & \textbf{Step 50} & \textbf{100} & \textbf{150} & \textbf{200}\\
+\midrule
+Frozen, supplied recipe (starter, 0.9, $G = 4$) & 139 & & & 143 & \\
+SFT on bare answers (starter, 0.9, $G = 4$) & 167 & & & 168 & \\
+Option B self-trace SFT (split product, 0.9) & 283 & 286 & 293 & 291 & 291\\
+Curriculum, split targets (split product, 0.9) & 296 & 296 & 296 & 297 & 297\\
+Curriculum, combined targets (split product, 0.9) & 298 & 298 & 297 & 298 & 298\\
+Curriculum, tens s42, fp16 (step reward, 1.2) & 299 & 296 & 296 & 296 & 296\\
+\textbf{Curriculum, tens s123, fp16 (step reward, 1.2)} & \textbf{297} & \textbf{298} & \textbf{297} & \textbf{297} & \textbf{297}\\
+\bottomrule
+\end{tabularx}
+\tablenote{GRPO helps most when supervised training leaves many errors (+10 for Option B). On a near-perfect model it reshuffles near-tie answers (s42 lost 3; s123 fixed two, lost one). A rerun of s123 scored 297 at every checkpoint, so its gain of one is noise. The final model is s123 at step 50.}
+\end{table}
+
+\subsection{Why GRPO stalls: flat reward groups and temperature}
+\label{sec:stall}
+
+We sampled 48 \ex{N * N - N} training questions eight times each from the seed-123 SFT model (\ex{src/sample\_signal.py}); Table~\ref{tab:temperature} shows the result. With almost every sample correct, the group-normalized advantage is zero for most groups. Raising the temperature restores signal but starts producing malformed samples. We trained the step reward at 1.2 as a compromise. Even so, 60--100\% of logged groups had identical rewards (Fig.~\ref{fig:dynamics}c).
+
+\begin{table}[!htbp]
+\centering
+\caption{Reward signal of the seed-123 SFT model by sampling temperature}
+\label{tab:temperature}
+\begin{tabularx}{\linewidth}{@{}X r r r@{}}
+\toprule
+\textbf{Temperature} & \textbf{Sampled accuracy} & \textbf{Groups with identical rewards} & \textbf{Invalid samples}\\
+\midrule
+0.9 (all earlier GRPO runs) & 99.0\% & 92\% & 0 / 384\\
+1.1 & 97.7\% & 88\% & 0 / 384\\
+1.3 & 84.1\% & 27\% & 27 / 384\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/training_dynamics.pdf}
+\caption{(a) Supervised loss across the four curriculum stages (S1--S4; each restarts the learning-rate schedule). (b) Mean GRPO training reward per logged step (5 steps per point; the reward scales differ: maxima 1.0, 1.15 and 1.2). Thick lines are 4-point moving averages; faint lines are raw. (c) Share of groups whose completions did not all earn the same reward. Only these groups produce a policy gradient. The supplied recipe starts with signal in most groups. After strong supervised training, most groups are flat.}
+\label{fig:dynamics}
+\end{figure}
+
+\subsection{Compute, precision and reproducibility}
+\label{sec:compute}
+
+\begin{table}[!htbp]
+\centering
+\caption{Wall-clock training time and peak allocated GPU memory}
+\label{tab:compute}
+\begin{tabularx}{\linewidth}{@{}X l r r r@{}}
+\toprule
+\textbf{Run} & \textbf{GPU} & \textbf{Steps} & \textbf{Minutes} & \textbf{Peak GiB}\\
+\midrule
+Supplied GRPO recipe & Apple Metal & 150 & 10.1 & n/a\\
+Curriculum SFT, final seed & A100-SXM4-40GB & 1200 & 24.4 & 2.15\\
+Curriculum SFT, sweep seed & Tesla T4 & 1200 & 23.3 & 2.16\\
+GRPO, split-product (combined) & A100-SXM4-40GB & 200 & 20.8 & 1.26\\
+GRPO, Option B & Tesla T4 & 200 & 23.8 & 1.37\\
+GRPO, step reward (final) & Tesla T4 & 200 & 26.8 & 1.44\\
+\bottomrule
+\end{tabularx}
+\tablenote{Peak memory is the PyTorch counter, which is not available on Apple Metal. Validation scoring adds about 3 minutes per checkpoint.}
+\end{table}
+
+Numerical precision decides near-tie answers. The same seed-123 SFT adapter scores 298/300 in bf16 (A100) and 297/300 in fp16. Seed 42 scores 298 and 299. The fp16 machines we used (Apple Metal and an NVIDIA T4) produced byte-identical validation traces and test CSVs. We therefore report fp16 numbers for the submitted models, and every release (\ex{src/release.py}) regenerates its submission in a fresh process and checks it byte for byte against a SHA-256 manifest.
+
+\subsection{Representative successes and failures}
+\label{sec:examples}
+
+\noindent\textit{Frozen model, supplied prompt:} \ex{66 * 78 - 26} (wrong, label 5122)
+\begin{trace}
+FINAL: 502
+\end{trace}
+\noindent\textit{Final model, same question:} \ex{66 * 78 - 26} (correct)
+\begin{trace}
+66 * 7 = 60 * 7 + 6 * 7 = 420 + 42 = 462
+66 * 78 = 66 * 70 + 66 * 8 = 4620 + 528 = 5148
+5148 - 26 = 5122
+FINAL: 5122
+\end{trace}
+\noindent\textit{Final model, a question the 293/300 model missed:} \ex{79 * 97 - 43} (correct)
+\begin{trace}
+79 * 9 = 70 * 9 + 9 * 9 = 630 + 81 = 711
+79 * 97 = 79 * 90 + 79 * 7 = 7110 + 553 = 7663
+7663 - 43 = 7620
+FINAL: 7620
+\end{trace}
+\noindent\textit{Final model, parentheses:} \ex{(75 - 23) * 7} (correct)
+\begin{trace}
+75 - 23 = 52
+52 * 7 = 364
+FINAL: 364
+\end{trace}
+\noindent\textit{Failure: correct $57 \times 7$ line, then a wrong tens product (should be 3990):} \ex{57 * 79 - 22} (wrong, label 4481)
+\begin{trace}
+57 * 7 = 50 * 7 + 7 * 7 = 350 + 49 = 399
+57 * 79 = 57 * 70 + 57 * 9 = 4090 + 513 = 4603
+4603 - 22 = 4581
+FINAL: 4581
+\end{trace}
+\noindent\textit{Failure: correct split, then a borrowing subtraction slip:} \ex{78 * 97 - 68} (wrong, label 7498)
+\begin{trace}
+78 * 9 = 70 * 9 + 8 * 9 = 630 + 72 = 702
+78 * 97 = 78 * 90 + 78 * 7 = 7020 + 546 = 7566
+7566 - 68 = 7508
+FINAL: 7508
+\end{trace}
+
+Every miss of the final model and of the 297--299 sweep models parses correctly: they are arithmetic slips, not format errors. We classified the first wrong step of the validation misses across nine curriculum runs. The most common were a tens product such as \ex{57 * 70} (11 misses) and a final subtraction that needs a borrow (9). Fewer came from adding partial products (2), bare guesses on \ex{11 + 88} (3), and the multiplier-in-the-teens case \ex{15 * 15 - 63} (3). Two questions, \ex{57 * 79 - 22} and \ex{56 * 78 - 25}, are missed by most seeds.
+
+\section{Discussion and limitations}
+
+\begin{itemize}
+\item \textbf{Supervision versus RL.} GRPO learns only from differences between samples. A worked-solution warm start removed most of those differences, and with them most of GRPO's signal. The step reward, temperature and oversampling of the hardest pattern recovered some signal but not a consistent gain. Ideas we did not try: sampling only questions the model gets wrong, larger groups, and harder-than-training questions (which the rules forbid generating).
+\item \textbf{Things that did not help:} rank-14 attention-only LoRA, a longer hard stage, averaging two seeds' adapters (297), borrow-safe subtraction targets, reversed-digit targets, and the split-product and step rewards on an already-strong model.
+\item \textbf{Selection bias.} All model choices used the same 300 validation questions, so the 297--299 validation scores are slightly optimistic. The training set is solved at 1,799/1,800, so the remaining gap is generalization to unseen digit combinations.
+\item \textbf{Leaderboard granularity.} The public split has 180 questions. At 99.3\% accuracy, a perfect public score happens by chance roughly a quarter of the time, so small public differences do not identify the better model.
+\end{itemize}
+
+Generative-AI tools (OpenAI Codex and Anthropic Claude, via Claude Code) assisted with implementation, experiment orchestration, analysis and drafting. All numbers come from logged runs in the repository. External methods and software are cited separately.
+
+\section{Conclusion}
+
+Our final private score is \textbf{0.99285 (417 of 420)}, from a 955,392-parameter LoRA on the frozen Qwen2.5-0.5B-Instruct, against 46.3\% validation accuracy for the frozen model and 47.7\% for the supplied GRPO recipe. Worked demonstrations in the prompt and long curriculum supervision on worked solutions produced almost all of that gain. GRPO helped a weaker model but had almost no reward signal left once supervised training was strong. The clearest evaluation lesson is that, at this accuracy, seed noise and the small public split are as large as the differences between our best models.
+
+\FloatBarrier
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

@@ -37,3 +37,10 @@ kaggle.json
 
 # macOS metadata.
 .DS_Store
+
+# LaTeX build outputs; the built report is docs/report.pdf.
+/docs/report/*.log
+/docs/report/*.blg
+/docs/report/*.aux
+/docs/report/*.bbl
+/docs/report/main.pdf
