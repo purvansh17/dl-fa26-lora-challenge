@@ -4,21 +4,21 @@ Validation is the 300 supplied questions (50 per pattern), scored with one greed
 
 ## Progression
 
-| Step | Validation | Public |
-|---|---:|---:|
-| Frozen model, supplied prompt | 139 | |
-| Supplied GRPO recipe, 150 steps | 143 | |
-| Frozen model, two worked demonstrations in the prompt | 256 | |
-| GRPO with the same two-demonstration prompt | 275 | 0.90000 |
-| Split-product demonstration + GRPO step 50 | 280 | 0.92222 |
-| Option B: SFT on answers, SFT on own verified traces, GRPO step 100 | 293 | 0.98333 |
-| Curriculum SFT, combined targets, seed 42 | 298 | 0.98333 |
-| Curriculum SFT, tens targets, seed 42 | 299 | 0.98888 |
-| Curriculum SFT, tens targets, seed 123 (`final/sft_59581120`) | 297 | **0.99444** |
-| + step-reward GRPO step 50 (`final/grpo_59615341`) | 298 | 0.98888 |
-| 10 more seeds of the tens recipe that passed 297 | 297–299 | 0.97777–0.99444 |
+| Step | Validation | Public | Private |
+|---|---:|---:|---:|
+| Frozen model, supplied prompt | 139 | | |
+| Supplied GRPO recipe, 150 steps | 143 | | |
+| Frozen model, two worked demonstrations in the prompt | 256 | | |
+| GRPO with the same two-demonstration prompt | 275 | 0.90000 | 0.92380 |
+| Split-product demonstration + GRPO step 50 | 280 | 0.92222 | 0.91666 |
+| Option B: SFT on answers, SFT on own verified traces, GRPO step 100 | 293 | 0.98333 | 0.96428 |
+| Curriculum SFT, combined targets, seed 42 | 298 | 0.98333 | 0.99047 |
+| Curriculum SFT, tens targets, seed 42 | 299 | 0.98888 | 0.98809 |
+| Curriculum SFT, tens targets, seed 123 (`final/sft_59581120`) | 297 | **0.99444** | **0.99285** |
+| + step-reward GRPO step 50 (`final/grpo_59615341`) | 298 | 0.98888 | 0.99047 |
+| 10 more seeds of the tens recipe that passed 297 | 297–299 | 0.97777–0.99444 | 0.98095–0.99285 |
 
-Curriculum and later rows are fp16 scores.
+Curriculum and later rows are fp16 scores. Public is 180 test rows, private the other 420. The final submissions were `final/sft_59581120` and `final/grpo_59615341`; the team's private score is 0.99285.
 
 ## Worked-target formats (seed 42 curriculum, supervised only)
 
@@ -44,7 +44,7 @@ The first five formats ran on an A100 (bf16), the last two on a T4 (fp16).
 | Curriculum, tens, seed 42 | step, 1.2 | 299 | 296 | 296 | 296 | 296 |
 | Curriculum, tens, seed 123 | step, 1.2 | 297 | **298** | 297 | 297 | 297 |
 
-GRPO added 10 answers to a weak start and between −3 and +1 to a strong one. On the seed-123 SFT model, 92% of sampled groups had identical rewards at temperature 0.9, which leaves almost no gradient. The figure was 88% at 1.1 and 27% at 1.3, where malformed samples appear.
+GRPO added 10 answers to a weak start and between −3 and +1 to a strong one. The +1 did not repeat: a December 13 rerun of the seed-123 step-reward configuration, from the same adapter on the same GPU type, scored 297 at all four checkpoints. On the seed-123 SFT model, 92% of sampled groups had identical rewards at temperature 0.9, which leaves almost no gradient. The figure was 88% at 1.1 and 27% at 1.3, where malformed samples appear.
 
 ## What did not help
 

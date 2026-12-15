@@ -228,8 +228,9 @@ def build(args):
          f"frozen model with the supplied prompt answers {acc(frozen)} validation questions ({pct(frozen)}); the "
          f"supplied GRPO recipe reaches {acc(supplied)} ({pct(supplied)}). Our final adapter (955,392 parameters) "
          f"reaches <b>{acc(final)} ({pct(final)})</b>, with 100/100 easy, 100/100 medium and {final['hard']}/100 "
-         f"hard questions, and scores 0.98888 on the public Kaggle leaderboard (178 of 180). Its supervised-only "
-         f"parent has our best public score, <b>0.99444</b> (179 of 180).")
+         f"hard questions, and scores 0.98888 public (178 of 180) and 0.99047 private (416 of 420) on Kaggle. Its "
+         f"supervised-only parent, our other final submission, scores 0.99444 public (179 of 180) and "
+         f"<b>0.99285 private</b> (417 of 420), the team's final score.")
     para("Main findings:")
     bullets([
         f"<b>Showing the work is the main lever.</b> Two worked demonstrations in the prompt alone lift the frozen "
@@ -380,7 +381,8 @@ def build(args):
         ["Validation", f"{acc(final)} ({pct(final)}): easy {final['easy']}/100, medium {final['medium']}/100, "
                        f"hard {final['hard']}/100; 0 invalid"],
         ["Kaggle public (180 rows)", "0.98888 (submission 59615341); its SFT-only parent scored 0.99444 (59581120)"],
-        ["Kaggle private (420 rows)", escape(args.private_score)],
+        ["Kaggle private (420 rows)", "0.99047 (submission 59615341); its SFT-only parent scored 0.99285 (59581120), "
+                                      "the better of our two final submissions"],
     ], caption="<b>Table 1.</b> Final configuration. Training times are wall-clock times for the logged stages.",
         widths=[1.5 * inch, 5.5 * inch])
     para("We made 14 submissions with validation scores of 297–299 (Table 2). Any two of them differ on only 1–8 of "
@@ -388,19 +390,22 @@ def build(args):
          "0.56 points, so the public ranking among them is mostly noise: the sweep model with the best validation "
          "score (299) scored 0.98888, while two that validated at 297 scored 0.99444. We report the step-reward GRPO "
          "checkpoint as the final model because it includes the required GRPO stage and no GRPO-trained model "
-         "validated higher.")
+         "validated higher. Our two final submissions were 59581120 and 59615341. The private scores (420 rows) "
+         "confirm the noise: the ten sweep seeds span 0.98095–0.99285 privately, the 299-validation seed has the "
+         "lowest private score of the ten, and public rank does not predict private rank.")
     table([
-        ["Submission", "Model", "Training", "Validation (fp16)", "Public"],
-        ["59581120", "Curriculum SFT, tens targets, seed 123", "SFT only", f"{tens_s123['all']}/300", "0.99444"],
-        ["59615341", "  + step-reward GRPO, step 50", "SFT + GRPO", f"{final['all']}/300", "0.98888"],
-        ["59611045", "Curriculum SFT, tens targets, seed 42", "SFT only", f"{tens_s42['all']}/300", "0.98888"],
-        ["59570899", "Curriculum SFT, combined targets, seed 42", "SFT only", "298/300", "0.98333"],
-        ["59557579", "Option B: SFT, self-trace SFT, GRPO step 100", "SFT + GRPO", f"{option_b[100]['all']}/300", "0.98333"],
-        ["10 sweep seeds", "Same recipe as 59581120, other seeds", "SFT only", "297–299/300", "0.97777–0.99444"],
-        ["59527669", "Split-product prompt, GRPO step 50 (rank 8)", "SFT + GRPO", "280/300", "0.92222"],
-    ], caption="<b>Table 2.</b> Selected Kaggle submissions, newest model family first. Every CSV was regenerated "
-               "in a fresh process from the released adapter and matched byte for byte before upload.",
-        widths=[0.85 * inch, 2.6 * inch, 0.85 * inch, 1.15 * inch, 1.05 * inch])
+        ["Submission", "Model", "Training", "Validation (fp16)", "Public", "Private"],
+        ["59581120", "Curriculum SFT, tens targets, seed 123", "SFT only", f"{tens_s123['all']}/300", "0.99444", "<b>0.99285</b>"],
+        ["59615341", "  + step-reward GRPO, step 50", "SFT + GRPO", f"{final['all']}/300", "0.98888", "0.99047"],
+        ["59611045", "Curriculum SFT, tens targets, seed 42", "SFT only", f"{tens_s42['all']}/300", "0.98888", "0.98809"],
+        ["59570899", "Curriculum SFT, combined targets, seed 42", "SFT only", "298/300", "0.98333", "0.99047"],
+        ["59557579", "Option B: SFT, self-trace SFT, GRPO step 100", "SFT + GRPO", f"{option_b[100]['all']}/300", "0.98333", "0.96428"],
+        ["10 sweep seeds", "Same recipe as 59581120, other seeds", "SFT only", "297–299/300", "0.97777–0.99444", "0.98095–0.99285"],
+        ["59527669", "Split-product prompt, GRPO step 50 (rank 8)", "SFT + GRPO", "280/300", "0.92222", "0.91666"],
+    ], caption="<b>Table 2.</b> Selected Kaggle submissions, newest model family first; 59581120 and 59615341 were "
+               "our two final submissions. Every CSV was regenerated in a fresh process from the released adapter "
+               "and matched byte for byte before upload.",
+        widths=[0.8 * inch, 2.45 * inch, 0.8 * inch, 1.05 * inch, 0.95 * inch, 0.95 * inch])
 
     # ---- 5. Results -----------------------------------------------------------------------------------
     para("5. Results", "h1")
@@ -493,7 +498,7 @@ def build(args):
         ["<b>Curriculum, tens s123, fp16 (step reward, 1.2)</b>", *cells(tens_s123, step_s123)],
     ], caption="<b>Table 7.</b> Validation before and after GRPO (out of 300). GRPO helps most when supervised "
                "training leaves many errors (+10 for Option B). On a near-perfect model it reshuffles near-tie "
-               "answers (s42 lost 3; s123 fixed two, lost one). The final model is s123 at step 50.",
+               "answers (s42 lost 3; s123 fixed two, lost one). A rerun of s123 scored 297 at every checkpoint, so its gain of one is noise. The final model is s123 at step 50.",
           widths=[3.05 * inch, 0.85 * inch, 0.65 * inch, 0.6 * inch, 0.6 * inch, 0.6 * inch], bold_rows=(7,))
 
     para("5.5 Why GRPO stalls: flat reward groups and temperature", "h2")
@@ -661,7 +666,6 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--authors", required=True)
     parser.add_argument("--repository")
-    parser.add_argument("--private-score", default="Pending: the competition closes December 13, 2026.")
     build(parser.parse_args())
 
 
